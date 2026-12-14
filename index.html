@@ -34,7 +34,38 @@ for(let i=0;i<8;i++){block((i%4-1.5)*7,.6,Math.floor(i/4)*9-3,2,1.2,2,0x827d72)}
 // Stylized AKR rifle, attached to camera
 const gun=new THREE.Group();const dark=mat(0x20272b),wood=mat(0x79502d),metal=mat(0x59636a);
 function part(g,x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o)}
-part(gun,.34,-.28,-.72,.13,.15,.72,dark);part(gun,.34,-.25,-1.13,.09,.08,.42,metal);part(gun,.34,-.38,-.72,.11,.26,.12,wood);part(gun,.22,-.38,-.48,.1,.24,.18,wood);part(gun,.34,-.15,-.74,.06,.05,.22,metal);camera.add(gun);
+part(gun,.34,-.28,-.72,.13,.15,.72,dark);part(gun,.34,-.25,-1.13,.09,.08,.42,metal);part(gun,.34,-.38,-.72,.11,.26,.12,wood);part(gun,.22,-.38,-.48,.1,.24,.18,wood);part(gun,.34,-.15,-.74,.06,.05,.22,metal);
+part(gun,.34,-.30,-.91,.16,.22,.20,dark); // receiver
+part(gun,.34,-.49,-.82,.12,.30,.15,dark); // magazine
+part(gun,.34,-.20,-1.34,.045,.045,.48,metal); // barrel
+part(gun,.34,-.10,-.78,.07,.07,.16,dark); // sight
+// First-person arms and tactical gloves
+const sleeve=mat(0x34433d),sleeveLight=mat(0x536052),glove=mat(0x20272a),skin=mat(0x9b7358);
+function limb(parent,a,b,r1,r2,material){
+  const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=new THREE.Vector3().subVectors(end,start);
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,dir.length(),12),material);
+  mesh.position.copy(start).add(end).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+  parent.add(mesh);return mesh;
+}
+function gloveHand(x,y,z,scale=1){
+  const hand=new THREE.Group();hand.position.set(x,y,z);hand.scale.setScalar(scale);gun.add(hand);
+  const palm=new THREE.Mesh(new THREE.BoxGeometry(.17,.12,.20),glove);hand.add(palm);
+  const thumb=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),glove);thumb.position.set(.10,-.015,.035);hand.add(thumb);
+  for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.075,3,6),glove);finger.position.set(-.055+i*.037,-.025,-.105);finger.rotation.x=-.25;hand.add(finger)}
+}
+const arms=new THREE.Group();camera.add(arms);
+// Left sleeve reaches under the front handguard
+limb(arms,[-.78,-.92,-.34],[-.20,-.53,-.82],.16,.125,sleeve);
+limb(arms,[-.25,-.56,-.78],[.12,-.39,-.91],.125,.105,sleeveLight);
+const leftCuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.14,.12,12),glove);leftCuff.position.set(-.22,-.55,-.77);leftCuff.rotation.z=-.75;arms.add(leftCuff);
+gloveHand(.13,-.39,-.91,.88);
+// Right sleeve and hand on the pistol grip
+limb(arms,[.88,-.94,-.22],[.62,-.60,-.54],.17,.13,sleeve);
+limb(arms,[.64,-.62,-.53],[.43,-.43,-.68],.13,.105,sleeveLight);
+const rightCuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.14,.12,12),glove);rightCuff.position.set(.63,-.61,-.54);rightCuff.rotation.z=-.55;arms.add(rightCuff);
+gloveHand(.43,-.42,-.68,.92);
+camera.add(gun);
 let bots=[],kills=0,hp=100,ammo=30,yaw=0,pitch=0,velY=0,onGround=true,move={x:0,y:0},started=window.__ssStarted===true;
 window.addEventListener('streetstrike-start',()=>{started=true});
 function spawn(){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.8,4,8),mat(0x9b4435));body.position.y=.85;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0xc69b78));head.position.y=1.48;g.add(head);g.position.set((Math.random()-.5)*25,0,-8-Math.random()*16);scene.add(g);bots.push({g,hp:3,body})}for(let i=0;i<6;i++)spawn();
