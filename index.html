@@ -67,6 +67,7 @@ addArm([.58,-.55,-.62],[.42,-.39,-.77],.11,cuff);
 addGlove(.40,-.37,-.80);
 // Keep the complete viewmodel low in the frame, as in a first-person shooter
 gun.position.set(0,-.02,0);
+camera.add(gun); // Attach weapon and hands to the first-person camera
 
 let bots=[],kills=0,hp=100,ammo=30,yaw=0,pitch=0,velY=0,onGround=true,move={x:0,y:0},started=window.__ssStarted===true;
 window.addEventListener('streetstrike-start',()=>{started=true});
