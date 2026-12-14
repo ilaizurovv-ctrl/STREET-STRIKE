@@ -31,38 +31,88 @@ function block(x,y,z,w,h,d,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d
 for(let i=-4;i<=4;i++){block(i*5,1.5,-17,3,3,3,0x69757a);block(i*5,1.5,17,3,3,3,0x69757a)}
 block(-17,1.5,0,3,3,12,0x7d7770);block(17,1.5,0,3,3,12,0x7d7770);
 for(let i=0;i<8;i++){block((i%4-1.5)*7,.6,Math.floor(i/4)*9-3,2,1.2,2,0x827d72)}
-// High-visibility first-person arms and AKR viewmodel (camera space)
+// Detailed first-person character arms, tactical gloves and AKR-style rifle
 const gun = new THREE.Group();
-const sleeveMat = new THREE.MeshBasicMaterial({color:0x536b50});
+const sleeveMat = new THREE.MeshBasicMaterial({color:0x465b43});
+const sleeveLight = new THREE.MeshBasicMaterial({color:0x66765a});
+const seamMat = new THREE.MeshBasicMaterial({color:0x27372d});
 const gloveMat = new THREE.MeshBasicMaterial({color:0x202326});
-const rifleMat = new THREE.MeshBasicMaterial({color:0x252a2d});
-const steelMat = new THREE.MeshBasicMaterial({color:0x89949a});
-const woodMat = new THREE.MeshBasicMaterial({color:0x9a6032});
-function vmBox(x,y,z,w,h,d,material){
+const glovePad = new THREE.MeshBasicMaterial({color:0x394044});
+const rifleMat = new THREE.MeshBasicMaterial({color:0x24292d});
+const darkMetal = new THREE.MeshBasicMaterial({color:0x111619});
+const steelMat = new THREE.MeshBasicMaterial({color:0x77838a});
+const woodMat = new THREE.MeshBasicMaterial({color:0x89532d});
+const woodLight = new THREE.MeshBasicMaterial({color:0xa16a3b});
+function vmBox(x,y,z,w,h,d,material,bevel=0){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
  mesh.position.set(x,y,z);gun.add(mesh);return mesh;
 }
-function vmArm(x1,y1,z1,x2,y2,z2,r,material){
- const a=new THREE.Vector3(x1,y1,z1),b=new THREE.Vector3(x2,y2,z2);
- const delta=new THREE.Vector3().subVectors(b,a);
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,delta.length(),12),material);
- mesh.position.copy(a).add(b).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
- gun.add(mesh);
+function vmBall(x,y,z,sx,sy,sz,material){
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),material);
+ mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);gun.add(mesh);return mesh;
 }
-// Sleeves and forearms, deliberately broad enough to see on phone screens
-vmArm(-1.05,-1.05,-1.05,-.38,-.58,-1.55,.19,sleeveMat);
-vmArm(.98,-1.05,-1.02,.52,-.62,-1.48,.19,sleeveMat);
-vmBox(-.34,-.58,-1.58,.34,.25,.28,gloveMat);
-vmBox(.48,-.62,-1.48,.34,.25,.28,gloveMat);
-// AKR body, stock, handguard, barrel, magazine and sights
-vmBox(.18,-.48,-1.62,.28,.25,.68,rifleMat);
-vmBox(.18,-.43,-2.05,.13,.12,.65,steelMat);
-vmBox(.18,-.68,-1.55,.18,.38,.22,woodMat);
-vmBox(-.02,-.48,-1.25,.18,.24,.30,woodMat);
-vmBox(.18,-.30,-1.62,.09,.08,.28,steelMat);
-vmBox(.18,-.27,-1.94,.07,.10,.13,rifleMat);
-vmBox(.18,-.42,-2.38,.10,.10,.16,rifleMat);
+function vmCapsule(a,b,r,material){
+ const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),delta=new THREE.Vector3().subVectors(q,p);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.92,r,delta.length(),12),material);
+ mesh.position.copy(p).add(q).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize());gun.add(mesh);
+ vmBall(q.x,q.y,q.z,r*.94,r*.94,r*.94,material);
+}
+function vmFinger(x,y,z,length,spread,material){
+ vmCapsule([x,y,z],[x+spread*.45,y-.018,z-length*.48],.027,material);
+ vmCapsule([x+spread*.45,y-.018,z-length*.48],[x+spread,y-.035,z-length],.024,material);
+ vmBall(x+spread,y-.035,z-length,.026,.025,.026,material);
+}
+// Sleeves, forearms, reinforced cuffs and visible stitching
+vmCapsule([-.98,-1.13,-.88],[-.42,-.70,-1.58],.19,sleeveMat);
+vmCapsule([.98,-1.13,-.82],[.52,-.72,-1.48],.19,sleeveMat);
+vmCapsule([-.46,-.73,-1.54],[-.30,-.61,-1.72],.145,sleeveLight);
+vmCapsule([.55,-.75,-1.45],[.43,-.65,-1.58],.145,sleeveLight);
+vmBox(-.38,-.69,-1.62,.28,.045,.22,seamMat);
+vmBox(.47,-.70,-1.54,.28,.045,.22,seamMat);
+for(let i=0;i<4;i++){
+ vmBox(-.49+i*.055,-.66,-1.65,.018,.012,.20,sleeveLight);
+ vmBox(.37+i*.055,-.67,-1.57,.018,.012,.20,sleeveLight);
+}
+// Left support hand: palm, thumb, four articulated padded fingers
+vmBall(-.16,-.58,-1.86,.16,.105,.19,gloveMat);
+vmBall(-.02,-.61,-1.79,.075,.065,.13,glovePad);
+vmCapsule([-.27,-.56,-1.82],[-.12,-.52,-1.97],.045,gloveMat);
+for(let i=0;i<4;i++){
+ const x=-.27+i*.075;
+ vmFinger(x,-.56,-1.78,.22,.025,gloveMat);
+ vmBall(x+.025,-.58,-1.87,.035,.025,.045,glovePad);
+}
+// Right firing hand around the pistol grip
+vmBall(.43,-.64,-1.52,.145,.12,.17,gloveMat);
+vmBall(.54,-.62,-1.48,.065,.07,.12,glovePad);
+for(let i=0;i<4;i++){
+ const x=.34+i*.065;
+ vmFinger(x,-.65,-1.43,.17,.018,gloveMat);
+ vmBall(x+.02,-.68,-1.50,.032,.024,.04,glovePad);
+}
+vmCapsule([.34,-.59,-1.50],[.25,-.53,-1.64],.045,gloveMat);
+// Knuckle guards and glove wrist straps
+vmBox(-.17,-.49,-1.82,.24,.035,.08,glovePad);
+vmBox(.43,-.53,-1.46,.22,.035,.07,glovePad);
+// Detailed AKR-style rifle: stock, receiver, handguard, barrel, magazine and sights
+vmBox(.19,-.49,-1.36,.18,.20,.44,woodMat);
+vmBox(.19,-.47,-1.68,.30,.25,.58,rifleMat);
+vmBox(.19,-.44,-1.91,.20,.16,.44,woodLight);
+vmBox(.19,-.43,-2.16,.105,.10,.55,steelMat);
+vmBox(.19,-.43,-2.43,.075,.075,.20,darkMetal);
+vmBox(.19,-.68,-1.64,.17,.39,.22,rifleMat);
+vmBox(.19,-.69,-1.64,.12,.32,.16,darkMetal);
+vmBox(.19,-.29,-1.68,.10,.10,.26,steelMat);
+vmBox(.19,-.25,-2.02,.08,.10,.14,rifleMat);
+vmBox(.19,-.25,-2.42,.09,.13,.12,darkMetal);
+vmBox(.19,-.34,-2.50,.13,.07,.08,steelMat);
+// Receiver details, selector, pins, rail grooves and wood grip ribs
+vmBox(.35,-.45,-1.72,.025,.08,.20,steelMat);
+vmBall(.36,-.48,-1.58,.025,.025,.025,steelMat);
+vmBall(.36,-.56,-1.76,.025,.025,.025,steelMat);
+vmBox(.19,-.57,-1.87,.055,.12,.07,woodMat);
+for(let i=0;i<5;i++) vmBox(.19,-.345,-1.88-i*.045,.23,.012,.012,steelMat);
 gun.position.set(0,0,0);
 camera.add(gun);
 
