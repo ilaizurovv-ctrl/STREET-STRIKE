@@ -2,6 +2,22 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101820"><title>STREET STRIKE</title><link rel="manifest" href="manifest.webmanifest"><style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#101820;color:white;font:16px Arial;touch-action:none}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{display:flex;justify-content:space-between;padding:14px;text-shadow:0 2px 4px #000;font-weight:bold}.panel{background:#071019aa;padding:10px 14px;border:1px solid #ffffff33;border-radius:10px}#hint{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:12px;color:#cbd5df;white-space:nowrap}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;color:#fff}#controls{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 22px;pointer-events:auto}.stick{width:116px;height:116px;border:2px solid #ffffff66;border-radius:50%;background:#ffffff18;position:relative}.nub{position:absolute;width:44px;height:44px;border-radius:50%;background:#dce7f0aa;left:34px;top:34px}.actions{display:flex;gap:12px;align-items:end}.act{border:1px solid #ffffff88;background:#172b3ddd;color:white;border-radius:50%;width:66px;height:66px;font-weight:bold}.fire{width:82px;height:82px;background:#a42d26dd}.small{width:54px;height:54px}#start{position:fixed;inset:0;background:linear-gradient(#071019dd,#101820ee);display:grid;place-items:center;text-align:center;padding:24px}#start button{background:#e5a62b;color:#111;border:0;border-radius:10px;padding:15px 28px;font-size:18px;font-weight:bold}#start p{max-width:330px;color:#cbd5df;line-height:1.5}
 </style></head><body><div id="hud"><div class="top"><div class="panel">STREET STRIKE</div><div class="panel">HP <span id="hp">100</span> · УБИЙСТВА <span id="kills">0</span></div></div><div id="hint">Тестовый полигон · AKR</div><div id="cross">+</div><div id="controls"><div class="stick" id="stick"><div class="nub" id="nub"></div></div><div class="actions"><button class="act small" id="reload">R</button><button class="act" id="jump">↑</button><button class="act fire" id="fire">ОГОНЬ</button></div></div></div><div id="start"><div><h1>STREET STRIKE</h1><p>Мобильный прототип FPS. Двигайся левым джойстиком, веди пальцем по правой части экрана, чтобы осматриваться. Нажми «Играть».</p><button id="play">ИГРАТЬ</button></div></div>
+<script>
+window.__ssStarted = false;
+document.getElementById('play').addEventListener('click', function () {
+  window.__ssStarted = true;
+  document.getElementById('start').style.display = 'none';
+  window.dispatchEvent(new Event('streetstrike-start'));
+});
+window.addEventListener('error', function () {
+  const hint = document.getElementById('hint');
+  if (hint) hint.textContent = 'Ошибка загрузки игры. Проверь интернет и обнови страницу.';
+});
+window.addEventListener('unhandledrejection', function () {
+  const hint = document.getElementById('hint');
+  if (hint) hint.textContent = 'Не удалось загрузить 3D-модуль. Проверь интернет.';
+});
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8999a3);scene.fog=new THREE.Fog(0x8999a3,22,65);
@@ -19,7 +35,8 @@ for(let i=0;i<8;i++){block((i%4-1.5)*7,.6,Math.floor(i/4)*9-3,2,1.2,2,0x827d72)}
 const gun=new THREE.Group();const dark=mat(0x20272b),wood=mat(0x79502d),metal=mat(0x59636a);
 function part(g,x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o)}
 part(gun,.34,-.28,-.72,.13,.15,.72,dark);part(gun,.34,-.25,-1.13,.09,.08,.42,metal);part(gun,.34,-.38,-.72,.11,.26,.12,wood);part(gun,.22,-.38,-.48,.1,.24,.18,wood);part(gun,.34,-.15,-.74,.06,.05,.22,metal);camera.add(gun);
-let bots=[],kills=0,hp=100,ammo=30,yaw=0,pitch=0,velY=0,onGround=true,move={x:0,y:0},started=false;
+let bots=[],kills=0,hp=100,ammo=30,yaw=0,pitch=0,velY=0,onGround=true,move={x:0,y:0},started=window.__ssStarted===true;
+window.addEventListener('streetstrike-start',()=>{started=true});
 function spawn(){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.8,4,8),mat(0x9b4435));body.position.y=.85;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0xc69b78));head.position.y=1.48;g.add(head);g.position.set((Math.random()-.5)*25,0,-8-Math.random()*16);scene.add(g);bots.push({g,hp:3,body})}for(let i=0;i<6;i++)spawn();
 const ray=new THREE.Raycaster();function shoot(){if(!started||ammo<=0)return;ammo--;ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(bots.flatMap(b=>b.g.children),false);if(hits.length){const b=bots.find(b=>b.g===hits[0].object.parent);if(b){b.hp--;b.g.scale.multiplyScalar(.96);if(b.hp<=0){scene.remove(b.g);bots=bots.filter(x=>x!==b);kills++;document.querySelector('#kills').textContent=kills;spawn()}}}document.querySelector('#hint').textContent='AKR · '+ammo+'/30';}
 function reload(){ammo=30;document.querySelector('#hint').textContent='AKR · магазин заменён'}
@@ -28,7 +45,7 @@ const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);updateStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});function updateStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),s=Math.min(1,48/(len||1));move.x=dx*s/48;move.y=dy*s/48;nub.style.transform='translate('+dx*s+'px,'+dy*s+'px)'}function stopStick(){stickId=null;move={x:0,y:0};nub.style.transform=''}
 stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
 let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.42)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch=Math.max(-1.1,Math.min(1.1,pitch-dy*.004))});renderer.domElement.addEventListener('pointerup',()=>lookId=null);
-document.querySelector('#play').onclick=()=>{started=true;document.querySelector('#start').style.display='none'};
+window.__ssModuleReady=true;
 let prev=0;function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-prev)/1000,.04);prev=t;if(started){camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));camera.position.addScaledVector(forward,-move.y*dt*5);camera.position.addScaledVector(right,move.x*dt*5);velY-=16*dt;camera.position.y+=velY*dt;if(camera.position.y<1.7){camera.position.y=1.7;velY=0;onGround=true}camera.position.x=THREE.MathUtils.clamp(camera.position.x,-23,23);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-23,23);for(const b of bots){b.g.lookAt(camera.position.x,0,camera.position.z)}}renderer.render(scene,camera)}requestAnimationFrame(frame);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
