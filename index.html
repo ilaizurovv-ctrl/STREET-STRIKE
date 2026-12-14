@@ -31,44 +31,40 @@ function block(x,y,z,w,h,d,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d
 for(let i=-4;i<=4;i++){block(i*5,1.5,-17,3,3,3,0x69757a);block(i*5,1.5,17,3,3,3,0x69757a)}
 block(-17,1.5,0,3,3,12,0x7d7770);block(17,1.5,0,3,3,12,0x7d7770);
 for(let i=0;i<8;i++){block((i%4-1.5)*7,.6,Math.floor(i/4)*9-3,2,1.2,2,0x827d72)}
-// Stylized AKR rifle, attached to camera
-const gun=new THREE.Group();const dark=mat(0x20272b),wood=mat(0x79502d),metal=mat(0x59636a);
-function part(g,x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o)}
-part(gun,.34,-.28,-.72,.13,.15,.72,dark);part(gun,.34,-.25,-1.13,.09,.08,.42,metal);part(gun,.34,-.38,-.72,.11,.26,.12,wood);part(gun,.22,-.38,-.48,.1,.24,.18,wood);part(gun,.34,-.15,-.74,.06,.05,.22,metal);
-part(gun,.34,-.30,-.91,.16,.22,.20,dark); // receiver
-part(gun,.34,-.49,-.82,.12,.30,.15,dark); // magazine
-part(gun,.34,-.20,-1.34,.045,.045,.48,metal); // barrel
-part(gun,.34,-.10,-.78,.07,.07,.16,dark); // sight
-// Clearly visible first-person sleeves, forearms and gloves, all attached to the rifle viewmodel
-const sleeve=mat(0x536052),glove=mat(0x171d20),cuff=mat(0x303a35);
-function addArm(a,b,r,material){
- const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(q,p);
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,d.length(),16),material);
- mesh.position.copy(p).add(q).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+// High-visibility first-person arms and AKR viewmodel (camera space)
+const gun = new THREE.Group();
+const sleeveMat = new THREE.MeshBasicMaterial({color:0x536b50});
+const gloveMat = new THREE.MeshBasicMaterial({color:0x202326});
+const rifleMat = new THREE.MeshBasicMaterial({color:0x252a2d});
+const steelMat = new THREE.MeshBasicMaterial({color:0x89949a});
+const woodMat = new THREE.MeshBasicMaterial({color:0x9a6032});
+function vmBox(x,y,z,w,h,d,material){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ mesh.position.set(x,y,z);gun.add(mesh);return mesh;
+}
+function vmArm(x1,y1,z1,x2,y2,z2,r,material){
+ const a=new THREE.Vector3(x1,y1,z1),b=new THREE.Vector3(x2,y2,z2);
+ const delta=new THREE.Vector3().subVectors(b,a);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,delta.length(),12),material);
+ mesh.position.copy(a).add(b).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
  gun.add(mesh);
 }
-function addGlove(x,y,z){
- const palm=new THREE.Mesh(new THREE.BoxGeometry(.20,.15,.22),glove);
- palm.position.set(x,y,z);gun.add(palm);
- const thumb=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),glove);
- thumb.position.set(x+.11,y-.02,z+.03);gun.add(thumb);
- for(let i=0;i<4;i++){
-  const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.10,4,8),glove);
-  finger.position.set(x-.075+i*.05,y-.015,z-.12);finger.rotation.x=-.25;gun.add(finger);
- }
-}
-// Sleeves enter the frame from both lower corners and meet the weapon
-addArm([-.72,-.82,-.38],[-.12,-.48,-.86],.145,sleeve);
-addArm([-.16,-.51,-.82],[.10,-.39,-.95],.105,cuff);
-addGlove(.12,-.38,-.94);
-addArm([.78,-.84,-.32],[.56,-.52,-.64],.15,sleeve);
-addArm([.58,-.55,-.62],[.42,-.39,-.77],.11,cuff);
-addGlove(.40,-.37,-.80);
-// Keep the complete viewmodel low in the frame, as in a first-person shooter
-gun.scale.set(.22,.52,.78); // Fit the viewmodel inside a narrow portrait phone screen
- gun.position.set(0,-.10,-.18);
-camera.add(gun); // Attach weapon and hands to the first-person camera
+// Sleeves and forearms, deliberately broad enough to see on phone screens
+vmArm(-1.05,-1.05,-1.05,-.38,-.58,-1.55,.19,sleeveMat);
+vmArm(.98,-1.05,-1.02,.52,-.62,-1.48,.19,sleeveMat);
+vmBox(-.34,-.58,-1.58,.34,.25,.28,gloveMat);
+vmBox(.48,-.62,-1.48,.34,.25,.28,gloveMat);
+// AKR body, stock, handguard, barrel, magazine and sights
+vmBox(.18,-.48,-1.62,.28,.25,.68,rifleMat);
+vmBox(.18,-.43,-2.05,.13,.12,.65,steelMat);
+vmBox(.18,-.68,-1.55,.18,.38,.22,woodMat);
+vmBox(-.02,-.48,-1.25,.18,.24,.30,woodMat);
+vmBox(.18,-.30,-1.62,.09,.08,.28,steelMat);
+vmBox(.18,-.27,-1.94,.07,.10,.13,rifleMat);
+vmBox(.18,-.42,-2.38,.10,.10,.16,rifleMat);
+gun.position.set(0,0,0);
+camera.add(gun);
 
 let bots=[],kills=0,hp=100,ammo=30,yaw=0,pitch=0,velY=0,onGround=true,move={x:0,y:0},started=window.__ssStarted===true;
 window.addEventListener('streetstrike-start',()=>{started=true});
