@@ -54,7 +54,7 @@ function gloveHand(x,y,z,scale=1){
   const thumb=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),glove);thumb.position.set(.10,-.015,.035);hand.add(thumb);
   for(let i=0;i<4;i++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.075,3,6),glove);finger.position.set(-.055+i*.037,-.025,-.105);finger.rotation.x=-.25;hand.add(finger)}
 }
-const arms=new THREE.Group();camera.add(arms);
+const arms=new THREE.Group();arms.position.set(0,.52,0);camera.add(arms);
 // Left sleeve reaches under the front handguard
 limb(arms,[-.78,-.92,-.34],[-.20,-.53,-.82],.16,.125,sleeve);
 limb(arms,[-.25,-.56,-.78],[.12,-.39,-.91],.125,.105,sleeveLight);
@@ -65,7 +65,7 @@ limb(arms,[.88,-.94,-.22],[.62,-.60,-.54],.17,.13,sleeve);
 limb(arms,[.64,-.62,-.53],[.43,-.43,-.68],.13,.105,sleeveLight);
 const rightCuff=new THREE.Mesh(new THREE.CylinderGeometry(.13,.14,.12,12),glove);rightCuff.position.set(.63,-.61,-.54);rightCuff.rotation.z=-.55;arms.add(rightCuff);
 gloveHand(.43,-.42,-.68,.92);
-camera.add(gun);
+gun.position.set(0,.48,0);camera.add(gun);
 let bots=[],kills=0,hp=100,ammo=30,yaw=0,pitch=0,velY=0,onGround=true,move={x:0,y:0},started=window.__ssStarted===true;
 window.addEventListener('streetstrike-start',()=>{started=true});
 function spawn(){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.8,4,8),mat(0x9b4435));body.position.y=.85;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0xc69b78));head.position.y=1.48;g.add(head);g.position.set((Math.random()-.5)*25,0,-8-Math.random()*16);scene.add(g);bots.push({g,hp:3,body})}for(let i=0;i<6;i++)spawn();
