@@ -13,6 +13,9 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 - Redesigned mobile HUD with minimap radar (player and car markers), finance panel, mission card, compact top menu, contextual actions and bank dialog.
 - Analog virtual joystick with multitouch camera-look zone; keyboard and mouse controls remain available.
 - Enter and exit parked cars; vehicles use CharacterBody3D collision and an arcade driving controller with acceleration, braking/reverse, steering, and a live speed readout. Touch controls include held steering, throttle and brake buttons; keyboard uses W/A/S/D. This is an early arcade controller, not yet a full suspension/gearbox simulation.
+- Procedural cabin interiors: front bucket seats, dashboard, instrument cluster, center display, steering wheel, gear lever and pedals.
+- A seated driver mannequin is visible through alpha-transparent glazing, with hands posed at the steering wheel, articulated legs/feet and a right arm animation that reaches toward the gear lever when the simulated gear changes.
+- Switchable chase and cockpit camera views while driving; cockpit view is intended to show the driver rig and gear-shift animation.
 - Keyboard controls: WASD to move; right mouse drag to look.
 
 ## Open in Godot
@@ -24,7 +27,7 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 Install the matching Godot export templates and configure Android SDK/JDK in Editor Settings. Add an Android export preset in Godot before exporting an APK. This source snapshot is a prototype; an Android APK has not yet been built and tested.
 
 ## Planned next
-- Replace the procedural vehicle models with detailed, properly licensed 3D assets and add a real drivable-car physics model.
+- Replace the current procedural blockout vehicles and driver mannequin with high-quality, properly licensed 3D vehicle/interior/character assets and improve the current arcade controller into a full suspension, tire-grip and gearbox simulation.
 - Add seller NPCs, test drives, more detailed diagnostics and persistent save data.
 - Add audio, traffic, and a tested Android export pipeline.
 
