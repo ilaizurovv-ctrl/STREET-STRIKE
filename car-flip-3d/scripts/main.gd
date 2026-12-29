@@ -520,7 +520,7 @@ func _inspect_component(component: String) -> void:
         return
     selected_car.set_meta("diagnosed", true)
     var health := int(selected_car.get_meta(component, 0))
-    var title := {"engine":"ДВИГАТЕЛЬ","body":"КУЗОВ","suspension":"ПОДВЕСКА","interior":"САЛОН"}.get(component, component.to_upper())
+    var title: String = str({"engine":"ДВИГАТЕЛЬ","body":"КУЗОВ","suspension":"ПОДВЕСКА","interior":"САЛОН"}.get(component, component.to_upper()))
     var verdict := "Отличное состояние" if health >= 85 else "Рабочее состояние" if health >= 65 else "Есть заметный износ" if health >= 40 else "Критический износ — нужен ремонт"
     var details := ""
     match component:
@@ -543,7 +543,7 @@ func _repair_component(component: String) -> void:
     if health >= 100:
         _say("Этот узел уже в идеальном состоянии.")
         return
-    var rate := {"engine":85, "body":42, "suspension":58, "interior":24}.get(component, 50)
+    var rate: int = int({"engine":85, "body":42, "suspension":58, "interior":24}.get(component, 50))
     var cost := (100 - health) * int(rate)
     if cash < cost:
         _say("Для ремонта узла нужно $%d. Доступно $%d." % [cost, cash])
@@ -754,7 +754,7 @@ func _segment(parent: Node, a: Vector3, b: Vector3, radius: float, color: Color)
     limb.mesh = cylinder
     limb.position = (a + b) * 0.5
     limb.scale.y = a.distance_to(b)
-    limb.quaternion = Basis(Vector3.UP, (b - a).normalized()).get_rotation_quaternion()
+    limb.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
     limb.material_override = _material(color, 0.82)
     parent.add_child(limb)
     return limb
@@ -1740,6 +1740,7 @@ func _career_event(event_name: String, profit: int = 0) -> void:
         cash += 500
         _say("ЗАДАНИЕ ВЫПОЛНЕНО! +150 XP • +5 репутации • бонус $500.")
     elif event_name == "sell":
+        completed_deals += 1
         career_xp += 50
         reputation += 2 if profit >= 0 else 0
     _update_hud()
