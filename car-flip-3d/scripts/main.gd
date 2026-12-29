@@ -226,30 +226,101 @@ func _find_nearest_car() -> void:
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
+    layer.layer = 10
     add_child(layer)
-    var panel := PanelContainer.new()
-    panel.position = Vector2(18, 16)
-    panel.custom_minimum_size = Vector2(360, 112)
-    layer.add_child(panel)
-    var column := VBoxContainer.new()
-    panel.add_child(column)
-    money_label = Label.new()
-    money_label.add_theme_font_size_override("font_size", 25)
-    column.add_child(money_label)
-    info_label = Label.new()
-    info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    column.add_child(info_label)
-    status_label = Label.new()
-    status_label.position = Vector2(18, 140)
-    status_label.size = Vector2(610, 74)
-    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    layer.add_child(status_label)
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(root)
 
+    # Top-left: compact minimap-style radar and player finances.
+    var map_panel := PanelContainer.new()
+    map_panel.position = Vector2(18, 18)
+    map_panel.custom_minimum_size = Vector2(178, 178)
+    map_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.035, 0.055, 0.07, 0.88), Color(0.95, 0.72, 0.12), 18))
+    root.add_child(map_panel)
+    var map_box := VBoxContainer.new()
+    map_box.add_theme_constant_override("separation", 3)
+    map_panel.add_child(map_box)
+    var compass := Label.new()
+    compass.text = "                 N"
+    compass.add_theme_color_override("font_color", Color(1.0, 0.82, 0.24))
+    compass.add_theme_font_size_override("font_size", 15)
+    map_box.add_child(compass)
+    var radar := Control.new()
+    radar.custom_minimum_size = Vector2(150, 125)
+    radar.draw.connect(func():
+        var center := radar.size * 0.5
+        radar.draw_rect(Rect2(Vector2.ZERO, radar.size), Color(0.12, 0.19, 0.17, 1.0), true)
+        for i in range(1, 5):
+            var x := float(i) * radar.size.x / 5.0
+            var y := float(i) * radar.size.y / 5.0
+            radar.draw_line(Vector2(x, 0), Vector2(x, radar.size.y), Color(0.56, 0.61, 0.53, 0.35), 2.0)
+            radar.draw_line(Vector2(0, y), Vector2(radar.size.x, y), Color(0.56, 0.61, 0.53, 0.35), 2.0)
+        radar.draw_line(Vector2(0, center.y + 22), Vector2(radar.size.x, center.y - 22), Color(0.72, 0.72, 0.66), 7.0)
+        radar.draw_line(Vector2(center.x - 25, 0), Vector2(center.x + 15, radar.size.y), Color(0.72, 0.72, 0.66), 6.0)
+        radar.draw_circle(center, 6.0, Color(0.98, 0.78, 0.12))
+        radar.draw_colored_polygon(PackedVector2Array([center + Vector2(0,-15), center + Vector2(-8,8), center + Vector2(8,8)]), Color(0.95,0.95,0.95))
+    )
+    map_box.add_child(radar)
+
+    var stats := PanelContainer.new()
+    stats.position = Vector2(210, 18)
+    stats.custom_minimum_size = Vector2(300, 112)
+    stats.add_theme_stylebox_override("panel", _hud_style(Color(0.035, 0.045, 0.06, 0.88), Color(0.95, 0.72, 0.12), 14))
+    root.add_child(stats)
+    var stats_column := VBoxContainer.new()
+    stats_column.add_theme_constant_override("separation", 5)
+    stats.add_child(stats_column)
+    money_label = Label.new()
+    money_label.add_theme_font_size_override("font_size", 20)
+    money_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+    stats_column.add_child(money_label)
+    var level_label := Label.new()
+    level_label.text = "УРОВЕНЬ 1     •     ОПЫТ 0 / 500"
+    level_label.add_theme_font_size_override("font_size", 13)
+    stats_column.add_child(level_label)
+    var xp := ProgressBar.new()
+    xp.custom_minimum_size = Vector2(250, 9)
+    xp.value = 18
+    xp.show_percentage = false
+    stats_column.add_child(xp)
+
+    # Mission card.
+    var mission := PanelContainer.new()
+    mission.position = Vector2(18, 210)
+    mission.custom_minimum_size = Vector2(280, 88)
+    mission.add_theme_stylebox_override("panel", _hud_style(Color(0.025, 0.035, 0.045, 0.86), Color(0.95, 0.72, 0.12), 12))
+    root.add_child(mission)
+    var mission_col := VBoxContainer.new()
+    mission.add_child(mission_col)
+    var mission_title := Label.new()
+    mission_title.text = "◆  ТЕКУЩЕЕ ЗАДАНИЕ"
+    mission_title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.12))
+    mission_title.add_theme_font_size_override("font_size", 14)
+    mission_col.add_child(mission_title)
+    var mission_text := Label.new()
+    mission_text.text = "Найди выгодную машину на авторынке"
+    mission_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mission_text.add_theme_font_size_override("font_size", 16)
+    mission_col.add_child(mission_text)
+
+    # Top-right menu controls.
+    var top_menu := HBoxContainer.new()
+    top_menu.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    top_menu.position = Vector2(-390, 18)
+    top_menu.add_theme_constant_override("separation", 8)
+    root.add_child(top_menu)
+    _add_button(top_menu, "ПРОМО", func(): _say("Промокоды появятся в следующем обновлении."))
+    _add_button(top_menu, "НАГРАДЫ", func(): _say("Система достижений появится в следующем обновлении."))
+    _add_button(top_menu, "МЕНЮ", func(): _say("STREET STRIKE • настройки и пауза."))
+
+    # Right-side contextual actions.
     var actions := VBoxContainer.new()
-    actions.position = Vector2(-205, 18)
-    actions.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    actions.custom_minimum_size = Vector2(190, 0)
-    layer.add_child(actions)
+    actions.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+    actions.position = Vector2(-205, -120)
+    actions.add_theme_constant_override("separation", 7)
+    root.add_child(actions)
     _add_button(actions, "ОСМОТР", _inspect_car)
     _add_button(actions, "ТОРГ", _negotiate)
     _add_button(actions, "КУПИТЬ", _buy_car)
@@ -257,46 +328,97 @@ func _build_hud() -> void:
     _add_button(actions, "ПРОДАТЬ", _sell_car)
     _add_button(actions, "БАНК", _toggle_bank)
 
+    # Bank dialog, styled to match the HUD.
     bank_panel = PanelContainer.new()
-    bank_panel.position = Vector2(0, 110)
     bank_panel.set_anchors_preset(Control.PRESET_CENTER)
-    bank_panel.custom_minimum_size = Vector2(360, 310)
+    bank_panel.position = Vector2(-190, -165)
+    bank_panel.custom_minimum_size = Vector2(380, 330)
     bank_panel.visible = false
-    layer.add_child(bank_panel)
+    bank_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.035, 0.045, 0.06, 0.97), Color(0.98, 0.73, 0.08), 18))
+    root.add_child(bank_panel)
     var bank_column := VBoxContainer.new()
+    bank_column.add_theme_constant_override("separation", 8)
     bank_panel.add_child(bank_column)
     var bank_title := Label.new()
-    bank_title.text = "TINKOFF BANK — ОТДЕЛЕНИЕ"
+    bank_title.text = "TINKOFF BANK"
     bank_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    bank_title.add_theme_font_size_override("font_size", 22)
+    bank_title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.12))
+    bank_title.add_theme_font_size_override("font_size", 23)
     bank_column.add_child(bank_title)
     bank_label = Label.new()
     bank_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     bank_column.add_child(bank_label)
     _add_button(bank_column, "ВНЕСТИ $1 000", _bank_deposit)
     _add_button(bank_column, "СНЯТЬ $1 000", _bank_withdraw)
-    _add_button(bank_column, "ВЗЯТЬ КРЕДИТ $5 000", _bank_take_loan)
+    _add_button(bank_column, "КРЕДИТ $5 000", _bank_take_loan)
     _add_button(bank_column, "ПОГАСИТЬ $1 000", _bank_repay)
     _add_button(bank_column, "ЗАКРЫТЬ", _toggle_bank)
 
+    # Bottom-left movement pad; button presses support multitouch.
     var movement := GridContainer.new()
     movement.columns = 3
-    movement.position = Vector2(24, -170)
     movement.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    layer.add_child(movement)
-    _add_hold_button(movement, " ", "move_forward")
+    movement.position = Vector2(24, -170)
+    movement.add_theme_constant_override("h_separation", 6)
+    movement.add_theme_constant_override("v_separation", 6)
+    root.add_child(movement)
+    _add_hold_button(movement, "", "move_forward")
     _add_hold_button(movement, "▲", "move_forward")
-    _add_hold_button(movement, " ", "move_forward")
+    _add_hold_button(movement, "", "move_forward")
     _add_hold_button(movement, "◀", "move_left")
     _add_hold_button(movement, "▼", "move_back")
     _add_hold_button(movement, "▶", "move_right")
 
-    var look_hint := Label.new()
-    look_hint.text = "Проводи пальцем по правой части экрана — обзор"
-    look_hint.position = Vector2(0, -42)
-    look_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-    look_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    layer.add_child(look_hint)
+    # Bottom-center speed/fuel display (walking speed until vehicle driving is implemented).
+    var speed_panel := PanelContainer.new()
+    speed_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+    speed_panel.position = Vector2(-150, -92)
+    speed_panel.custom_minimum_size = Vector2(300, 72)
+    speed_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.025, 0.035, 0.045, 0.9), Color(0.75, 0.78, 0.8), 22))
+    root.add_child(speed_panel)
+    var speed_row := HBoxContainer.new()
+    speed_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    speed_row.add_theme_constant_override("separation", 18)
+    speed_panel.add_child(speed_row)
+    var fuel_label := Label.new()
+    fuel_label.text = "⛽  78%"
+    fuel_label.add_theme_font_size_override("font_size", 15)
+    speed_row.add_child(fuel_label)
+    var speed_label := Label.new()
+    speed_label.text = "0"
+    speed_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+    speed_label.add_theme_font_size_override("font_size", 34)
+    speed_row.add_child(speed_label)
+    var unit_label := Label.new()
+    unit_label.text = "КМ/Ч"
+    unit_label.add_theme_font_size_override("font_size", 12)
+    speed_row.add_child(unit_label)
+
+    info_label = Label.new()
+    info_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+    info_label.position = Vector2(300, -36)
+    info_label.size = Vector2(-600, 28)
+    info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    info_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+    root.add_child(info_label)
+    status_label = Label.new()
+    status_label.position = Vector2(320, 145)
+    status_label.size = Vector2(520, 95)
+    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    status_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.68))
+    root.add_child(status_label)
+
+func _hud_style(bg: Color, border_color: Color, radius: int) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = bg
+    style.border_color = border_color
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(radius)
+    style.content_margin_left = 12
+    style.content_margin_right = 12
+    style.content_margin_top = 9
+    style.content_margin_bottom = 9
+    return style
 
 func _add_button(parent: Control, title: String, callback: Callable) -> void:
     var button := Button.new()
