@@ -13,6 +13,7 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 - Redesigned mobile HUD with minimap radar (player and car markers), finance panel, mission card, compact top menu, contextual actions and bank dialog.
 - Analog virtual joystick with multitouch camera-look zone; keyboard and mouse controls remain available.
 - Enter and exit parked cars; vehicles use CharacterBody3D collision and an arcade driving controller with acceleration, braking/reverse, steering, and a live speed readout. Touch controls include held steering, throttle and brake buttons; keyboard uses W/A/S/D. This is an early arcade controller, not yet a full suspension/gearbox simulation.
+- A STREET FUEL gas station is built into the market with visible pumps and signage. Each vehicle has a persistent 60-litre tank; fuel is consumed while driving, an empty tank prevents acceleration, and the driver can refuel while stopped near a pump for $2.50 per litre. Fuel level is saved with each vehicle and shown on the driving HUD.
 - Procedural cabin interiors: front bucket seats, dashboard, instrument cluster, center display, steering wheel, gear lever and pedals.
 - A seated driver mannequin is visible through alpha-transparent glazing, with hands posed at the steering wheel, articulated legs/feet and a right arm animation that reaches toward the gear lever when the simulated gear changes.
 - Switchable chase and cockpit camera views while driving; cockpit view is intended to show the driver rig and gear-shift animation.
