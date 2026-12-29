@@ -230,6 +230,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.set_meta("steering_angle", 0.0)
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
+    _build_openable_panels(car, paint)
     _build_car_cockpit(car)
     _attach_imported_vehicle_model(car)
     var listing := Label3D.new()
@@ -294,6 +295,69 @@ func _collect_imported_vehicle_parts(node: Node, wheels: Array[Node3D]) -> void:
             else:
                 wheels.append(part)
         _collect_imported_vehicle_parts(child, wheels)
+
+
+func _build_openable_panels(car: CharacterBody3D, paint: Color) -> void:
+    var panels: Array[Node3D] = []
+    # Hinged side doors: local Z is the car's length, X is its width.
+    for side in [-1.0, 1.0]:
+        for offset in [-0.62, 0.62]:
+            var hinge := Node3D.new()
+            hinge.name = "Door_Hinge_Left" if side < 0 and offset < 0 else "Door_Hinge_Right" if side > 0 and offset < 0 else "Door_Hinge_Left_Rear" if side < 0 else "Door_Hinge_Right_Rear"
+            hinge.position = Vector3(side * 0.96, 0.82, offset)
+            car.add_child(hinge)
+            var door := _box(hinge, Vector3(side * 0.035, 0.0, 0.0), Vector3(0.09, 0.55, 1.08), paint)
+            door.name = "Door_Panel"
+            _box(hinge, Vector3(side * 0.085, 0.13, 0.0), Vector3(0.025, 0.045, 0.22), Color(0.16, 0.17, 0.18))
+            panels.append(hinge)
+    var hood_hinge := Node3D.new()
+    hood_hinge.name = "Hood_Hinge"
+    hood_hinge.position = Vector3(0.0, 1.02, -1.82)
+    car.add_child(hood_hinge)
+    _box(hood_hinge, Vector3(0.0, 0.0, 0.38), Vector3(1.82, 0.09, 0.88), paint)
+    panels.append(hood_hinge)
+    var trunk_hinge := Node3D.new()
+    trunk_hinge.name = "Trunk_Hinge"
+    trunk_hinge.position = Vector3(0.0, 1.02, 1.82)
+    car.add_child(trunk_hinge)
+    _box(trunk_hinge, Vector3(0.0, 0.0, -0.34), Vector3(1.78, 0.09, 0.78), paint)
+    panels.append(trunk_hinge)
+    car.set_meta("openable_panels", panels)
+    car.set_meta("panels_open", false)
+
+
+func _toggle_inspection_panels() -> void:
+    var target: Node3D
+    if is_instance_valid(selected_car):
+        target = selected_car
+    elif is_instance_valid(driving_car):
+        target = driving_car
+    else:
+        _say("Подойдите ближе к автомобилю, чтобы осмотреть кузов.")
+        return
+    if bool(target.get_meta("imported_vehicle_model", false)):
+        _say("У импортированной модели панели пока не привязаны к проверенным точкам петель.")
+        return
+    var opening := not bool(target.get_meta("panels_open", false))
+    target.set_meta("panels_open", opening)
+    var panels: Array = target.get_meta("openable_panels", [])
+    for panel_index in range(panels.size()):
+        var hinge := panels[panel_index] as Node3D
+        if not is_instance_valid(hinge):
+            continue
+        var angle := 0.0
+        if opening:
+            if hinge.name.begins_with("Door"):
+                angle = deg_to_rad(58.0) * (1.0 if hinge.position.x > 0.0 else -1.0)
+            elif hinge.name == "Hood_Hinge":
+                angle = deg_to_rad(-52.0)
+            elif hinge.name == "Trunk_Hinge":
+                angle = deg_to_rad(48.0)
+        var tween := create_tween()
+        tween.set_trans(Tween.TRANS_CUBIC)
+        tween.set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN_OUT)
+        tween.tween_property(hinge, "rotation:y" if hinge.name.begins_with("Door") else "rotation:x", angle, 0.38)
+    _say("Двери, капот и багажник открыты." if opening else "Панели кузова закрыты.")
 
 
 func _build_car_cockpit(car: Node3D) -> void:
@@ -709,6 +773,7 @@ func _build_hud() -> void:
     _add_button(actions, "СЕСТЬ / ВЫЙТИ", _toggle_vehicle)
     _add_button(actions, "КАМЕРА", _toggle_drive_camera)
     _add_button(actions, "ОСМОТР", _inspect_car)
+    _add_button(actions, "ДВЕРИ / КАПОТ", _toggle_inspection_panels)
     _add_button(actions, "ТОРГ", _negotiate)
     _add_button(actions, "КУПИТЬ", _buy_car)
     _add_button(actions, "РЕМОНТ", _repair_car)
