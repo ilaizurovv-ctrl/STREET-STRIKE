@@ -231,6 +231,8 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
     _build_openable_panels(car, paint)
+    _build_engine_bay(car)
+    _build_trunk_detail(car)
     _build_car_cockpit(car)
     _attach_imported_vehicle_model(car)
     var listing := Label3D.new()
@@ -358,6 +360,81 @@ func _toggle_inspection_panels() -> void:
         tween.set_ease(Tween.EASE_OUT if opening else Tween.EASE_IN_OUT)
         tween.tween_property(hinge, "rotation:y" if hinge.name.begins_with("Door") else "rotation:x", angle, 0.38)
     _say("Двери, капот и багажник открыты." if opening else "Панели кузова закрыты.")
+
+
+func _build_engine_bay(car: Node3D) -> void:
+    var bay := Node3D.new()
+    bay.name = "Engine_Bay_Detail"
+    bay.position = Vector3(0.0, 0.94, -1.38)
+    car.add_child(bay)
+    _box(bay, Vector3(0.0, 0.10, 0.02), Vector3(1.38, 0.25, 0.88), Color(0.075, 0.085, 0.09))
+    _box(bay, Vector3(-0.34, 0.27, 0.02), Vector3(0.42, 0.24, 0.55), Color(0.12, 0.13, 0.14))
+    _box(bay, Vector3(0.34, 0.25, 0.02), Vector3(0.36, 0.18, 0.44), Color(0.18, 0.19, 0.17))
+    _box(bay, Vector3(0.0, 0.27, -0.25), Vector3(0.24, 0.12, 0.22), Color(0.72, 0.08, 0.04))
+    _box(bay, Vector3(0.55, 0.16, -0.20), Vector3(0.18, 0.15, 0.16), Color(0.08, 0.20, 0.72))
+    car.set_meta("engine_bay_node", bay)
+
+
+func _build_trunk_detail(car: Node3D) -> void:
+    var trunk := Node3D.new()
+    trunk.name = "Trunk_Compartment"
+    trunk.position = Vector3(0.0, 0.74, 1.28)
+    car.add_child(trunk)
+    _box(trunk, Vector3(0.0, 0.10, 0.0), Vector3(1.55, 0.08, 0.90), Color(0.055, 0.06, 0.065))
+    _box(trunk, Vector3(-0.52, 0.16, 0.0), Vector3(0.16, 0.18, 0.82), Color(0.12, 0.12, 0.13))
+    _box(trunk, Vector3(0.52, 0.16, 0.0), Vector3(0.16, 0.18, 0.82), Color(0.12, 0.12, 0.13))
+    var spare := MeshInstance3D.new()
+    var tire := TorusMesh.new()
+    tire.inner_radius = 0.20
+    tire.outer_radius = 0.29
+    spare.mesh = tire
+    spare.position = Vector3(0.0, 0.24, 0.0)
+    spare.rotation.x = deg_to_rad(90)
+    spare.material_override = _material(Color(0.025, 0.025, 0.028), 0.92)
+    trunk.add_child(spare)
+    car.set_meta("trunk_node", trunk)
+
+
+func _inspect_component(component: String) -> void:
+    if not is_instance_valid(selected_car):
+        _say("Сначала подойди к автомобилю.")
+        return
+    selected_car.set_meta("diagnosed", true)
+    var health := int(selected_car.get_meta(component, 0))
+    var title := {"engine":"ДВИГАТЕЛЬ","body":"КУЗОВ","suspension":"ПОДВЕСКА","interior":"САЛОН"}.get(component, component.to_upper())
+    var verdict := "Отличное состояние" if health >= 85 else "Рабочее состояние" if health >= 65 else "Есть заметный износ" if health >= 40 else "Критический износ — нужен ремонт"
+    var details := ""
+    match component:
+        "engine":
+            details = "Проверь мотор, охлаждение, ремни и утечки. Под капотом показана условная компоновка."
+        "body":
+            details = "Осмотри панели, стёкла, светотехнику и следы коррозии."
+        "suspension":
+            details = "Проверь амортизаторы, пружины, шарниры и геометрию колёс."
+        "interior":
+            details = "Оцени сиденья, приборную панель, органы управления и отделку."
+    _say("%s • %d/100\n%s\n%s" % [title, health, verdict, details])
+
+
+func _repair_component(component: String) -> void:
+    if not is_instance_valid(selected_car) or not bool(selected_car.get_meta("owned", false)):
+        _say("Для ремонта сначала купи автомобиль.")
+        return
+    var health := int(selected_car.get_meta(component, 100))
+    if health >= 100:
+        _say("Этот узел уже в идеальном состоянии.")
+        return
+    var rate := {"engine":85, "body":42, "suspension":58, "interior":24}.get(component, 50)
+    var cost := (100 - health) * int(rate)
+    if cash < cost:
+        _say("Для ремонта узла нужно $%d. Доступно $%d." % [cost, cash])
+        return
+    cash -= cost
+    selected_car.set_meta(component, 100)
+    var average := (int(selected_car.get_meta("engine")) + int(selected_car.get_meta("body")) + int(selected_car.get_meta("suspension")) + int(selected_car.get_meta("interior"))) / 4
+    selected_car.set_meta("condition", average)
+    _say("Узел восстановлен: %s. Стоимость $%d." % [component.to_upper(), cost])
+    _update_hud()
 
 
 func _build_car_cockpit(car: Node3D) -> void:
@@ -773,10 +850,18 @@ func _build_hud() -> void:
     _add_button(actions, "СЕСТЬ / ВЫЙТИ", _toggle_vehicle)
     _add_button(actions, "КАМЕРА", _toggle_drive_camera)
     _add_button(actions, "ОСМОТР", _inspect_car)
+    _add_button(actions, "ДВИГАТЕЛЬ", func(): _inspect_component("engine"))
+    _add_button(actions, "САЛОН", func(): _inspect_component("interior"))
+    _add_button(actions, "ПОДВЕСКА", func(): _inspect_component("suspension"))
+    _add_button(actions, "КУЗОВ", func(): _inspect_component("body"))
     _add_button(actions, "ДВЕРИ / КАПОТ", _toggle_inspection_panels)
     _add_button(actions, "ТОРГ", _negotiate)
     _add_button(actions, "КУПИТЬ", _buy_car)
     _add_button(actions, "РЕМОНТ", _repair_car)
+    _add_button(actions, "МОТОР: РЕМОНТ", func(): _repair_component("engine"))
+    _add_button(actions, "КУЗОВ: РЕМОНТ", func(): _repair_component("body"))
+    _add_button(actions, "ХОДОВАЯ: РЕМОНТ", func(): _repair_component("suspension"))
+    _add_button(actions, "САЛОН: РЕМОНТ", func(): _repair_component("interior"))
     _add_button(actions, "ПРОДАТЬ", _sell_car)
     _add_button(actions, "БАНК", _toggle_bank)
     var drive_controls := HBoxContainer.new()
