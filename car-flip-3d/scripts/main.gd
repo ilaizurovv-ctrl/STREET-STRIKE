@@ -46,6 +46,14 @@ func _build_world() -> void:
     add_child(sun)
 
     _box(self, Vector3(0, -0.3, 0), Vector3(34, 0.5, 28), Color(0.20, 0.22, 0.24))
+    var floor_body := StaticBody3D.new()
+    floor_body.position = Vector3(0, -0.3, 0)
+    var floor_collision := CollisionShape3D.new()
+    var floor_shape := BoxShape3D.new()
+    floor_shape.size = Vector3(34, 0.5, 28)
+    floor_collision.shape = floor_shape
+    floor_body.add_child(floor_collision)
+    add_child(floor_body)
     _box(self, Vector3(0, 4, -15), Vector3(34, 8, 0.5), Color(0.34, 0.37, 0.40))
     _box(self, Vector3(-17, 3, 0), Vector3(0.5, 6, 30), Color(0.28, 0.31, 0.34))
     _box(self, Vector3(17, 3, 0), Vector3(0.5, 6, 30), Color(0.28, 0.31, 0.34))
@@ -289,7 +297,7 @@ func _say(message: String) -> void:
     status_label.text = message
 
 func _update_hud() -> void:
-    money_label.text = "НАЛИЧНЫЕ: $%s" % str(cash).reverse().insert(",", "").reverse()
+    money_label.text = "НАЛИЧНЫЕ: $%d" % cash
     
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
