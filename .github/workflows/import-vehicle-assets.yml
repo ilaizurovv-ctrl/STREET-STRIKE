@@ -32,18 +32,29 @@ jobs:
           test "$(stat -c%s car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb)" -gt 1000000
           file car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb
 
+      - name: Download realistic CC0 vehicle fleet
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd car-flip-3d/assets/vehicles
+          for model in realistic-modern-car red-sports-car silver-sedan-car orange-sedan-car black-sports-car black-sedan-car; do
+            curl --fail --location --retry 3 "https://mint.gg/free-3d-models/download/${model}.glb" --output "${model}.glb"
+            test "$(stat -c%s "${model}.glb")" -gt 1000000
+            file "${model}.glb"
+          done
+
       - name: Commit imported model
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb
+          git add car-flip-3d/assets/vehicles/*.glb
           if git diff --cached --quiet; then
             echo "Vehicle model is already present."
             exit 0
           fi
-          git commit -m "assets: import CC0 Spectral GT RS vehicle model"
+          git commit -m "assets: import realistic CC0 vehicle fleet"
           git fetch origin car-flip-3d-android
           git rebase origin/car-flip-3d-android
           git push origin HEAD:car-flip-3d-android
