@@ -965,7 +965,6 @@ func _build_phone() -> void:
     phone_panel.pivot_offset = Vector2(155, 255)
     phone_panel.visible = false
     phone_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.012, 0.018, 0.025, 0.98), Color(0.93, 0.69, 0.12), 28))
-    get_node("HUD") if has_node("HUD") else null
     var layer := get_node_or_null("HUD_Layer") as CanvasLayer
     if layer == null:
         layer = CanvasLayer.new()
@@ -1490,6 +1489,8 @@ func _update_hud() -> void:
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
         _toggle_phone()
+        return
+    if phone_open and not (event is InputEventKey):
         return
     var viewport_size := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
