@@ -1,45 +1,80 @@
-name: Build STREET STRIKE APK
+name: Build STREET STRIKE Android APK
 
 on:
   workflow_dispatch:
   push:
+    branches: [car-flip-3d-android]
     paths:
-      - 'index.html'
-      - 'vendor/**'
-      - 'package.json'
-      - 'capacitor.config.json'
+      - 'car-flip-3d/**'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.3
+  PROJECT_DIR: car-flip-3d
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  android-apk:
+    name: Export Android APK (debug)
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Setup Java
+          lfs: true
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install dependencies
-        run: npm install
-      - name: Prepare offline web assets
-        run: npm run build
-      - name: Add Android project
-        run: npx cap add android
-      - name: Sync Android project
-        run: npx cap sync android
-      - name: Build debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug
-      - name: Upload APK
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Godot 4.3 and export templates
+        shell: bash
+        run: |
+          set -euxo pipefail
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          sudo install -m 0755 Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -O templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          unzip -q templates.tpz -d templates
+          cp -a templates/templates/. ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+          godot --version
+          java -version
+          adb version
+
+      - name: Import and validate project
+        run: |
+          godot --headless --editor --path "${PROJECT_DIR}" --quit
+          godot --headless --path "${PROJECT_DIR}" --quit-after 3
+
+      - name: Install Android build template
+        run: godot --headless --editor --path "${PROJECT_DIR}" --install-android-build-template --quit
+
+      - name: Export debug APK
+        run: |
+          mkdir -p build/android
+          godot --headless --verbose --path "${PROJECT_DIR}" --export-debug "Android" "$GITHUB_WORKSPACE/build/android/STREET-STRIKE-debug.apk"
+          test -s build/android/STREET-STRIKE-debug.apk
+          ls -lh build/android/STREET-STRIKE-debug.apk
+
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: STREET-STRIKE-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: STREET-STRIKE-Android-APK
+          path: build/android/STREET-STRIKE-debug.apk
           if-no-files-found: error
           retention-days: 30
