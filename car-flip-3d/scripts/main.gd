@@ -965,12 +965,10 @@ func _build_phone() -> void:
     phone_panel.pivot_offset = Vector2(155, 255)
     phone_panel.visible = false
     phone_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.012, 0.018, 0.025, 0.98), Color(0.93, 0.69, 0.12), 28))
-    var layer := get_node_or_null("HUD_Layer") as CanvasLayer
-    if layer == null:
-        layer = CanvasLayer.new()
-        layer.name = "HUD_Layer"
-        layer.layer = 20
-        add_child(layer)
+    var layer := CanvasLayer.new()
+    layer.name = "Phone_UI_Layer"
+    layer.layer = 20
+    add_child(layer)
     layer.add_child(phone_panel)
     var phone_column := VBoxContainer.new()
     phone_column.add_theme_constant_override("separation", 9)
