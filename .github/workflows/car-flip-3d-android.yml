@@ -1,14 +1,19 @@
-name: Build Car Flip 3D Android
+name: Validate Car Flip 3D
 
 on:
+  push:
+    branches: [car-flip-3d-android]
+    paths:
+      - 'car-flip-3d/**'
+      - '.github/workflows/car-flip-3d-android.yml'
   workflow_dispatch:
 
 jobs:
-  export:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Godot
+      - name: Install Godot 4.3
         run: |
           sudo apt-get update
           sudo apt-get install -y wget unzip
@@ -16,8 +21,7 @@ jobs:
           unzip -q godot.zip
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
-      - name: Validate project
-        run: godot --headless --path car-flip-3d --editor --quit
-      - name: Export note
-        run: |
-          echo "Android export preset and matching Godot templates must be configured before an APK can be exported."
+      - name: Import and parse project
+        run: godot --headless --editor --path car-flip-3d --quit
+      - name: Run project headlessly
+        run: timeout 20s godot --headless --path car-flip-3d --quit-after 3
