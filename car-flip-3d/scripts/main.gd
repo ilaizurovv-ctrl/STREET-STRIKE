@@ -7,6 +7,7 @@ const DRIVE_BRAKE := 22.0
 const DRIVE_MAX_SPEED := 32.0
 const DRIVE_REVERSE_SPEED := 10.0
 const DRIVE_STEER_RATE := 1.65
+const VEHICLE_MODEL_FILES := ["realistic-modern-car.glb", "red-sports-car.glb", "silver-sedan-car.glb", "orange-sedan-car.glb", "black-sports-car.glb"]
 var cash := 18000
 var bank_balance := 0
 var loan_debt := 0
@@ -361,16 +362,14 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.add_child(listing)
     car.set_meta("listing_label", listing)
     cars.append(car)
-    _spawn_seller_npc(car)
 
 
 func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
-    # The first listing uses the licensed detailed GLB once the asset workflow
-    # has placed it in the project. Other listings keep the procedural fallback.
-    if cars.size() != 0:
-        return
-    var model_path := "res://assets/vehicles/spectral_gt_rs_game_ready.glb"
+    # Each market slot loads a different CC0 realistic, textured GLB.
+    var model_index := mini(cars.size(), VEHICLE_MODEL_FILES.size() - 1)
+    var model_path := "res://assets/vehicles/" + str(VEHICLE_MODEL_FILES[model_index])
     if not ResourceLoader.exists(model_path):
+        push_warning("Realistic vehicle model is missing: " + model_path)
         return
     var packed := load(model_path) as PackedScene
     if packed == null:
@@ -380,27 +379,20 @@ func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
     if imported == null:
         push_warning("Imported vehicle root is not Node3D: " + model_path)
         return
-    # Source model faces +X; rotate it to match the project's -Z forward axis.
-    imported.rotation.y = PI * 0.5
+    # Mint GLBs are Y-up and Z-long; scale to a full-size passenger car.
+    imported.rotation.y = PI
     imported.position = Vector3.ZERO
-    imported.scale = Vector3.ONE
-    imported.name = "Imported_Spectral_GT_RS"
-    # Remove the greybox meshes and mannequin; keep collision and listing label.
+    imported.scale = Vector3(2.35, 2.35, 2.35)
+    imported.name = "Imported_Realistic_Vehicle"
+    # Remove all primitive greybox geometry and mannequin meshes.
     for child in car.get_children():
         if child is CollisionShape3D:
             continue
-        if child is MeshInstance3D or child.name == "Driver_Rig" or child.name.begins_with("Door_Hinge") or child.name == "Hood_Hinge" or child.name == "Trunk_Hinge" or child.name == "Engine_Bay_Detail" or child.name == "Trunk_Compartment":
-            car.remove_child(child)
-            child.queue_free()
+        car.remove_child(child)
+        child.queue_free()
     car.add_child(imported)
-    var imported_wheels: Array[Node3D] = []
-    var imported_steering_wheel: Node3D
-    _collect_imported_vehicle_parts(imported, imported_wheels)
-    for node in imported_wheels:
-        if node.name.to_lower().contains("steering"):
-            imported_steering_wheel = node
-    car.set_meta("wheel_nodes", imported_wheels)
-    car.set_meta("steering_wheel_node", imported_steering_wheel)
+    car.set_meta("wheel_nodes", [])
+    car.set_meta("steering_wheel_node", null)
     car.set_meta("imported_vehicle_model", true)
     car.set_meta("vehicle_model_path", model_path)
 
