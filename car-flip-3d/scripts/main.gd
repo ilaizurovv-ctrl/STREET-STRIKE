@@ -169,9 +169,33 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.set_meta("interior", clampi(condition + int(price % 13) - 6, 20, 100))
     car.set_meta("diagnosed", false)
     add_child(car)
+    # Parked vehicle collision prevents the player walking through the body.
+    var parked_body := StaticBody3D.new()
+    var parked_collision := CollisionShape3D.new()
+    var parked_shape := BoxShape3D.new()
+    parked_shape.size = Vector3(2.05, 1.25, 4.1)
+    parked_collision.shape = parked_shape
+    parked_collision.position.y = 0.72
+    parked_body.add_child(parked_collision)
+    car.add_child(parked_body)
+    # Body, cabin and exterior details.
     _box(car, Vector3(0, 0.78, 0), Vector3(2.0, 0.62, 4.0), paint)
     _box(car, Vector3(0, 1.27, -0.18), Vector3(1.72, 0.62, 1.95), Color(0.12, 0.18, 0.22))
     _box(car, Vector3(0, 1.30, 0.82), Vector3(1.72, 0.12, 0.62), paint)
+    var glass := Color(0.10, 0.22, 0.29, 0.88)
+    var chrome := Color(0.55, 0.58, 0.59)
+    var headlamp := Color(0.96, 0.91, 0.72)
+    var tail_lamp := Color(0.72, 0.025, 0.018)
+    _box(car, Vector3(0, 1.48, -1.12), Vector3(1.48, 0.38, 0.055), glass)
+    _box(car, Vector3(0, 1.48, 0.83), Vector3(1.48, 0.38, 0.055), glass)
+    for side in [-1.0, 1.0]:
+        _box(car, Vector3(side * 0.875, 1.48, -0.18), Vector3(0.045, 0.36, 0.82), glass)
+        _box(car, Vector3(side * 1.08, 1.2, -0.78), Vector3(0.28, 0.12, 0.22), paint)
+        _box(car, Vector3(side * 1.04, 0.8, -1.95), Vector3(0.12, 0.2, 0.055), chrome)
+    _box(car, Vector3(0, 0.76, -2.055), Vector3(0.75, 0.22, 0.055), chrome)
+    for x in [-0.68, 0.68]:
+        _box(car, Vector3(x, 0.94, -2.055), Vector3(0.38, 0.2, 0.06), headlamp)
+        _box(car, Vector3(x, 0.92, 2.055), Vector3(0.38, 0.2, 0.06), tail_lamp)
     for x in [-1.02, 1.02]:
         for z in [-1.32, 1.32]:
             var wheel := MeshInstance3D.new()
@@ -189,7 +213,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
     var listing := Label3D.new()
-    listing.text = "%s\\n%d г. • %d тыс. км\\n$%d" % [car_name, int(car.get_meta("year")), int(car.get_meta("mileage")) / 1000, price]
+    listing.text = "%s\\n%d г. • %d тыс. км\\nПродавец: %s\\n$%d" % [car_name, int(car.get_meta("year")), int(car.get_meta("mileage")) / 1000, car.get_meta("seller"), price]
     listing.font_size = 34
     listing.position = Vector3(0, 3.0, 0)
     listing.modulate = Color(1.0, 0.94, 0.76)
@@ -471,7 +495,7 @@ func _inspect_car() -> void:
     var body: int = selected_car.get_meta("body")
     var suspension: int = selected_car.get_meta("suspension")
     var interior: int = selected_car.get_meta("interior")
-    var report := "ОБЪЯВЛЕНИЕ: %s\nОбщее состояние: %d%% | Цена: $%d\nДвигатель: %d%% | Кузов: %d%%\nПодвеска: %d%% | Салон: %d%%" % [selected_car.get_meta("car_name"), condition, price, engine, body, suspension, interior]
+    var report := "ОБЪЯВЛЕНИЕ: %s\\nГод: %d • Пробег: %d тыс. км\\nПродавец: %s • Цена: $%d\\nСостояние: %d%%\\nДвигатель: %d%% | Кузов: %d%%\\nПодвеска: %d%% | Салон: %d%%" % [selected_car.get_meta("car_name"), int(selected_car.get_meta("year")), int(selected_car.get_meta("mileage")) / 1000, selected_car.get_meta("seller"), price, condition, engine, body, suspension, interior]
     if min(engine, body, suspension, interior) < 45:
         report += "\nВНИМАНИЕ: обнаружен серьёзный износ. Заложи ремонт в цену!"
     else:
