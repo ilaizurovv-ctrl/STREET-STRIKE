@@ -99,6 +99,12 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.set_meta("condition", condition)
     car.set_meta("owned", false)
     car.set_meta("discount", 0)
+    # Separate component wear creates meaningful inspection and repair decisions.
+    car.set_meta("engine", clampi(condition + int(price % 17) - 8, 18, 100))
+    car.set_meta("body", clampi(condition + int(price % 23) - 11, 12, 100))
+    car.set_meta("suspension", clampi(condition + int(price % 19) - 9, 15, 100))
+    car.set_meta("interior", clampi(condition + int(price % 13) - 6, 20, 100))
+    car.set_meta("diagnosed", false)
     add_child(car)
     _box(car, Vector3(0, 0.78, 0), Vector3(2.0, 0.62, 4.0), paint)
     _box(car, Vector3(0, 1.27, -0.18), Vector3(1.72, 0.62, 1.95), Color(0.12, 0.18, 0.22))
@@ -225,7 +231,17 @@ func _inspect_car() -> void:
         return
     var condition: int = selected_car.get_meta("condition")
     var price: int = selected_car.get_meta("price")
-    _say("Диагностика %s: состояние %d%%. Цена продавца: $%s. %s" % [selected_car.get_meta("car_name"), condition, str(price), "Есть следы износа." if condition < 70 else "Выглядит ухоженным."])
+    selected_car.set_meta("diagnosed", true)
+    var engine: int = selected_car.get_meta("engine")
+    var body: int = selected_car.get_meta("body")
+    var suspension: int = selected_car.get_meta("suspension")
+    var interior: int = selected_car.get_meta("interior")
+    var report := "ОБЪЯВЛЕНИЕ: %s\nОбщее состояние: %d%% | Цена: $%d\nДвигатель: %d%% | Кузов: %d%%\nПодвеска: %d%% | Салон: %d%%" % [selected_car.get_meta("car_name"), condition, price, engine, body, suspension, interior]
+    if min(engine, body, suspension, interior) < 45:
+        report += "\nВНИМАНИЕ: обнаружен серьёзный износ. Заложи ремонт в цену!"
+    else:
+        report += "\nКритичных дефектов по быстрой проверке нет."
+    _say(report)
 
 func _negotiate() -> void:
     if not selected_car:
@@ -266,28 +282,37 @@ func _repair_car() -> void:
     if not selected_car or not selected_car.get_meta("owned"):
         _say("Сначала купи автомобиль.")
         return
-    var condition: int = selected_car.get_meta("condition")
-    if condition >= 100:
-        _say("Автомобиль уже в отличном состоянии.")
+    var engine: int = selected_car.get_meta("engine")
+    var body: int = selected_car.get_meta("body")
+    var suspension: int = selected_car.get_meta("suspension")
+    var interior: int = selected_car.get_meta("interior")
+    var cost := (100 - engine) * 85 + (100 - body) * 42 + (100 - suspension) * 58 + (100 - interior) * 24
+    if cost <= 0:
+        _say("Автомобиль уже полностью восстановлен.")
         return
-    var cost := (100 - condition) * 55
     if cash < cost:
-        _say("На ремонт нужно $%d." % cost)
+        _say("На комплексный ремонт нужно $%d. Сейчас у тебя $%d." % [cost, cash])
         return
     cash -= cost
+    selected_car.set_meta("engine", 100)
+    selected_car.set_meta("body", 100)
+    selected_car.set_meta("suspension", 100)
+    selected_car.set_meta("interior", 100)
     selected_car.set_meta("condition", 100)
-    _say("Ремонт завершён. Машина полностью восстановлена за $%d." % cost)
+    _say("Ремонт завершён: двигатель, кузов, подвеска и салон восстановлены. Стоимость: $%d." % cost)
     _update_hud()
 
 func _sell_car() -> void:
     if not selected_car or not selected_car.get_meta("owned"):
         _say("Это не твоя машина. Сначала купи её.")
         return
-    var condition: int = selected_car.get_meta("condition")
     var base_price: int = selected_car.get_meta("price")
-    var payout := int(base_price * (0.48 + float(condition) / 190.0))
+    var average_condition := (int(selected_car.get_meta("engine")) + int(selected_car.get_meta("body")) + int(selected_car.get_meta("suspension")) + int(selected_car.get_meta("interior"))) / 4.0
+    var payout := int(base_price * (0.42 + average_condition / 175.0))
+    var buy_price: int = selected_car.get_meta("buy_price")
+    var profit := payout - buy_price
     cash += payout
-    _say("Продано: %s. Выручка $%d. Прибыль учитывает состояние машины." % [selected_car.get_meta("car_name"), payout])
+    _say("Продано: %s. Выручка $%d. Результат сделки: %s$%d." % [selected_car.get_meta("car_name"), payout, "+" if profit >= 0 else "", profit])
     selected_car.queue_free()
     cars.erase(selected_car)
     selected_car = null
