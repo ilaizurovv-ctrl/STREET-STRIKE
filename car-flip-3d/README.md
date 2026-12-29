@@ -49,3 +49,9 @@ GitHub research shortlist for licensed GLB cars with actual cabins, LODs and mov
 ## Mobile HUD research
 
 The current HUD uses a small native Godot 4.3 implementation rather than a third-party dependency, avoiding version conflicts while keeping the project lightweight. GitHub shortlist and compatibility notes for optional future touch-control addons: [docs/MOBILE_HUD_RESEARCH.md](docs/MOBILE_HUD_RESEARCH.md). The current project targets Godot 4.3; newer UI kits requiring Godot 4.7 are not drop-in compatible.
+
+## Vehicle driving animation
+
+- Procedural fallback vehicles animate wheel rotation from linear speed and steer the front wheels with the driving input; the steering wheel turns with the driver's steering input.
+- Imported GLB vehicles are scanned for wheel/tire and steering-wheel nodes by node name so matching model parts can receive the same animation.
+- Wheel-node naming and pivot orientation vary between third-party models. The imported asset's node mapping and visual result still require an in-editor Godot check; the current CI validates project import and headless startup only.
