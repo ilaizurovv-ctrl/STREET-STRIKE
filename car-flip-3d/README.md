@@ -5,6 +5,7 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 ## Current gameplay
 - Explore an open-air used-car market with asphalt parking bays, seller canopies, perimeter fencing and market signage.
 - Browse six used-car listings with model year, mileage, seller name, asking price and condition.
+- Parked cars have collision bodies; vehicle models include windscreen/side glass, mirrors, grille, headlights and tail lamps.
 - Inspect engine, body, suspension and interior condition.
 - Negotiate up to three discounts, buy vehicles, repair components and resell for a condition-dependent payout.
 - Visit the in-game Tinkoff Bank branch to deposit or withdraw cash, take a $5,000 loan (15% flat charge; $5,750 due) and repay it in $1,000 instalments.
@@ -23,7 +24,7 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 Install the matching Godot export templates and configure Android SDK/JDK in Editor Settings. Add an Android export preset in Godot before exporting an APK. This source snapshot is a prototype; an Android APK has not yet been built and tested.
 
 ## Planned next
-- Replace the procedural blockout vehicles with detailed, properly licensed 3D models.
+- Replace the procedural vehicle models with detailed, properly licensed 3D assets and add a real drivable-car physics model.
 - Add seller NPCs, test drives, more detailed diagnostics and persistent save data.
 - Add audio, traffic, and a tested Android export pipeline.
 
