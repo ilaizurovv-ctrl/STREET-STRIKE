@@ -1,0 +1,47 @@
+name: Import licensed vehicle models
+
+on:
+  push:
+    branches:
+      - car-flip-3d-android
+    paths:
+      - ".github/workflows/import-vehicle-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-vehicles:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project branch
+        uses: actions/checkout@v4
+        with:
+          ref: car-flip-3d-android
+          fetch-depth: 0
+
+      - name: Download CC0 sports car GLB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p car-flip-3d/assets/vehicles
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/main/spectral_gt_rs_game_ready.glb \
+            --output car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb
+          test "$(stat -c%s car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb)" -gt 1000000
+          file car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb
+
+      - name: Commit imported model
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add car-flip-3d/assets/vehicles/spectral_gt_rs_game_ready.glb
+          if git diff --cached --quiet; then
+            echo "Vehicle model is already present."
+            exit 0
+          fi
+          git commit -m "assets: import CC0 Spectral GT RS vehicle model"
+          git push origin HEAD:car-flip-3d-android
