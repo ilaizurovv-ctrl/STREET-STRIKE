@@ -65,3 +65,12 @@ The current HUD uses a small native Godot 4.3 implementation rather than a third
 - Procedural cars include a visible engine-bay blockout and trunk compartment with a spare wheel. The door/hood/trunk controls animate the corresponding procedural hinges.
 - Imported third-party vehicle models do not yet have verified door/hood/trunk hinge-node bindings. Their panels remain model-dependent; no unsupported claim of animated imported doors is made.
 - This is a local single-device save; cloud sync and multiple save slots are not implemented.
+
+
+## Service center, spare parts and test drives
+
+- A new STREET STRIKE service center is placed at the east side of the market, with a two-post lift, work area and parts counter.
+- Spare parts for the engine, body, suspension and interior can be purchased individually. Purchased parts are stored in a persistent local inventory.
+- A part can only be installed when the owned vehicle is physically at the service bay. Installation consumes one matching part and restores that component to 100 condition.
+- The test-drive action starts a drive in an owned vehicle and tracks driven distance, elapsed time and maximum speed. Exiting the vehicle produces a 0–100 trip score and stores it on the vehicle for the current session.
+- The service center and parts shop are represented in the existing action HUD; approach the service building to use the parts counter and lift.
