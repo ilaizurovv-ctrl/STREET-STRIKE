@@ -9,7 +9,8 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 - Negotiate up to three discounts, buy vehicles, repair components and resell for a condition-dependent payout.
 - Visit the in-game Tinkoff Bank branch to deposit or withdraw cash, take a $5,000 loan (15% flat charge; $5,750 due) and repay it in $1,000 instalments.
 - Banking actions require the player to be near the bank building.
-- Touch controls for movement and camera look.
+- Redesigned mobile HUD with minimap-style radar, finance panel, mission card, top menu, contextual actions, bank dialog and bottom movement pad.
+- Touch controls for movement and camera look; the current speed/fuel display is a visual placeholder, not a live vehicle dashboard.
 - Keyboard controls: WASD to move; right mouse drag to look.
 
 ## Open in Godot
@@ -31,4 +32,4 @@ All original scripts in this folder are MIT-licensed. Third-party assets are not
 
 ## Mobile HUD research
 
-GitHub shortlist and compatibility notes for the planned Android HUD: [docs/MOBILE_HUD_RESEARCH.md](docs/MOBILE_HUD_RESEARCH.md). The current project targets Godot 4.3; newer UI kits requiring Godot 4.7 are not drop-in compatible.
+GitHub shortlist and compatibility notes for the HUD and optional future touch-control addons: [docs/MOBILE_HUD_RESEARCH.md](docs/MOBILE_HUD_RESEARCH.md). The current project targets Godot 4.3; newer UI kits requiring Godot 4.7 are not drop-in compatible.
