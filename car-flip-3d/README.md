@@ -34,12 +34,12 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 - The asset is CC0 1.0 according to its source repository. Source: https://github.com/JaronKBragg7337/spectral-gt-rs
 
 ## Android export
-Install the matching Godot export templates and configure Android SDK/JDK in Editor Settings. Add an Android export preset in Godot before exporting an APK. This source snapshot is a prototype; an Android APK has not yet been built and tested.
+The repository now includes an Android ARM64 export preset (`export_presets.cfg`) and a GitHub Actions pipeline (`.github/workflows/build-apk.yml`). On every change to `car-flip-3d/**` on the `car-flip-3d-android` branch, the pipeline installs Godot 4.3, Java 17 and the Android SDK, imports and headlessly starts the project, then exports a debug APK. The APK is uploaded as the `STREET-STRIKE-Android-APK` workflow artifact for 30 days. Run the workflow manually from GitHub Actions when needed. This is a debug-signed installable build, not a Play Store release; a production release should use a private signing keystore and be tested on physical Android devices.
 
-## Planned next
-- Replace the current procedural blockout vehicles and driver mannequin with high-quality, properly licensed 3D vehicle/interior/character assets and improve the current arcade controller into a full suspension, tire-grip and gearbox simulation.
-- Add seller NPCs, test drives, more detailed diagnostics and persistent save data.
-- Add audio, traffic, and a tested Android export pipeline.
+## Remaining production polish
+- Profile imported vehicle rendering and validate wheel/steering mappings, touch UI scaling and camera alignment on physical Android devices.
+- Add traffic, audio, deeper vehicle physics and additional licensed vehicle assets.
+- Prepare a private release keystore and Google Play AAB after device testing.
 
 The Tinkoff Bank name is used as an in-game fictional branch label; this project is not affiliated with or endorsed by Tinkoff.
 All original scripts in this folder are MIT-licensed. Third-party assets are not bundled.
