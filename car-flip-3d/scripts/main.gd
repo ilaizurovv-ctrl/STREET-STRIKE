@@ -224,6 +224,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
     _build_car_cockpit(car)
+    _attach_imported_vehicle_model(car)
     var listing := Label3D.new()
     listing.text = "%s\\n%d г. • %d тыс. км\\nПродавец: %s\\n$%d" % [car_name, int(car.get_meta("year")), int(car.get_meta("mileage")) / 1000, car.get_meta("seller"), price]
     listing.font_size = 34
@@ -232,6 +233,39 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     listing.outline_size = 8
     car.add_child(listing)
     cars.append(car)
+
+
+func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
+    # The first listing uses the licensed detailed GLB once the asset workflow
+    # has placed it in the project. Other listings keep the procedural fallback.
+    if cars.size() != 0:
+        return
+    var model_path := "res://assets/vehicles/spectral_gt_rs_game_ready.glb"
+    if not ResourceLoader.exists(model_path):
+        return
+    var packed := load(model_path) as PackedScene
+    if packed == null:
+        push_warning("Imported vehicle GLB could not be loaded: " + model_path)
+        return
+    var imported := packed.instantiate() as Node3D
+    if imported == null:
+        push_warning("Imported vehicle root is not Node3D: " + model_path)
+        return
+    # Source model faces +X; rotate it to match the project's -Z forward axis.
+    imported.rotation.y = PI * 0.5
+    imported.position = Vector3.ZERO
+    imported.scale = Vector3.ONE
+    imported.name = "Imported_Spectral_GT_RS"
+    # Remove the greybox meshes and mannequin; keep collision and listing label.
+    for child in car.get_children():
+        if child is CollisionShape3D:
+            continue
+        if child is MeshInstance3D or child.name == "Driver_Rig":
+            car.remove_child(child)
+            child.queue_free()
+    car.add_child(imported)
+    car.set_meta("imported_vehicle_model", true)
+    car.set_meta("vehicle_model_path", model_path)
 
 
 func _build_car_cockpit(car: Node3D) -> void:
