@@ -329,6 +329,9 @@ func _build_hud() -> void:
     _add_button(top_menu, "ПРОМО", func(): _say("Промокоды появятся в следующем обновлении."))
     _add_button(top_menu, "НАГРАДЫ", func(): _say("Система достижений появится в следующем обновлении."))
     _add_button(top_menu, "МЕНЮ", func(): _say("STREET STRIKE • настройки и пауза."))
+    for menu_button in top_menu.get_children():
+        menu_button.custom_minimum_size = Vector2(112, 46)
+        menu_button.add_theme_font_size_override("font_size", 13)
 
     # Right-side contextual actions.
     var actions := VBoxContainer.new()
@@ -440,7 +443,12 @@ func _add_button(parent: Control, title: String, callback: Callable) -> void:
     var button := Button.new()
     button.text = title
     button.custom_minimum_size = Vector2(185, 54)
-    button.add_theme_font_size_override("font_size", 19)
+    button.add_theme_font_size_override("font_size", 17)
+    button.add_theme_color_override("font_color", Color(0.96, 0.96, 0.94))
+    button.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.24))
+    button.add_theme_stylebox_override("normal", _hud_style(Color(0.035, 0.045, 0.06, 0.92), Color(0.65, 0.53, 0.20), 11))
+    button.add_theme_stylebox_override("hover", _hud_style(Color(0.12, 0.13, 0.13, 0.98), Color(1.0, 0.78, 0.16), 11))
+    button.add_theme_stylebox_override("pressed", _hud_style(Color(0.22, 0.17, 0.06, 0.98), Color(1.0, 0.78, 0.16), 11))
     button.pressed.connect(callback)
     parent.add_child(button)
 
