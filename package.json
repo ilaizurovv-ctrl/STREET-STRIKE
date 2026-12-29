@@ -1,8 +1,8 @@
 {
-  "name": "street-strike",
+  "name": "open-city-mobile",
   "version": "1.0.1",
   "private": true,
-  "description": "STREET STRIKE offline Android game",
+  "description": "OPEN CITY MOBILE Android 3D open-world prototype",
   "scripts": {
     "build": "mkdir -p www/vendor && cp index.html www/index.html && cp manifest.webmanifest www/manifest.webmanifest && cp vendor/three.module.js www/vendor/three.module.js",
     "android:add": "cap add android",
