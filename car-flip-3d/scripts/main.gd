@@ -745,7 +745,10 @@ func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
     if is_driving:
-        _update_vehicle_drive(delta)
+        if phone_open and is_instance_valid(driving_car):
+            driving_car.velocity = Vector3.ZERO
+        else:
+            _update_vehicle_drive(delta)
         if is_instance_valid(speed_value_label) and is_instance_valid(driving_car):
             speed_value_label.text = str(int(driving_car.velocity.length() * 3.6))
         if is_instance_valid(radar_control):
