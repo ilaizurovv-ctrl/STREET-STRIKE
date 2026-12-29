@@ -3,10 +3,12 @@
 A mobile-first 3D used-car flipping game prototype built with Godot 4.
 
 ## Current gameplay
-- Walk around a 3D indoor used-car market.
-- Inspect six cars with different asking prices and condition ratings.
-- Negotiate up to three discounts.
-- Buy cars, repair them, and resell for a condition-dependent payout.
+- Explore an open-air used-car market with asphalt parking bays, seller canopies, perimeter fencing and market signage.
+- Browse six used-car listings with model year, mileage, seller name, asking price and condition.
+- Inspect engine, body, suspension and interior condition.
+- Negotiate up to three discounts, buy vehicles, repair components and resell for a condition-dependent payout.
+- Visit the in-game Tinkoff Bank branch to deposit or withdraw cash, take a $5,000 loan (15% flat charge; $5,750 due) and repay it in $1,000 instalments.
+- Banking actions require the player to be near the bank building.
 - Touch controls for movement and camera look.
 - Keyboard controls: WASD to move; right mouse drag to look.
 
@@ -16,11 +18,12 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 3. Press F6/F5 to run the main scene.
 
 ## Android export
-Install the matching Godot export templates and configure Android SDK/JDK in Editor Settings. Add an Android export preset in Godot before exporting an APK. This source snapshot is a playable prototype, not a tested release APK yet.
+Install the matching Godot export templates and configure Android SDK/JDK in Editor Settings. Add an Android export preset in Godot before exporting an APK. This source snapshot is a prototype; an Android APK has not yet been built and tested.
 
 ## Planned next
-- Replace blockout cars with licensed detailed 3D vehicle assets.
-- Add exterior city lot, seller NPCs, test drives and engine/body inspection minigames.
-- Add persistent save data, sound, traffic and Android export automation.
+- Replace the procedural blockout vehicles with detailed, properly licensed 3D models.
+- Add seller NPCs, test drives, more detailed diagnostics and persistent save data.
+- Add audio, traffic, and a tested Android export pipeline.
 
+The Tinkoff Bank name is used as an in-game fictional branch label; this project is not affiliated with or endorsed by Tinkoff.
 All original scripts in this folder are MIT-licensed. Third-party assets are not bundled.
