@@ -12,7 +12,7 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 - Banking actions require the player to be near the bank building.
 - Redesigned mobile HUD with minimap radar (player and car markers), finance panel, mission card, compact top menu, contextual actions and bank dialog.
 - Analog virtual joystick with multitouch camera-look zone; keyboard and mouse controls remain available.
-- Live on-foot movement speed readout. Fuel is currently a placeholder; vehicle-specific speed, steering, pedals and gears are planned for the drivable-car system.
+- Enter and exit parked cars; vehicles use CharacterBody3D collision and an arcade driving controller with acceleration, braking/reverse, steering, and a live speed readout. Touch controls include held steering, throttle and brake buttons; keyboard uses W/A/S/D. This is an early arcade controller, not yet a full suspension/gearbox simulation.
 - Keyboard controls: WASD to move; right mouse drag to look.
 
 ## Open in Godot
