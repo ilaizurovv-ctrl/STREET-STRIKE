@@ -10,6 +10,11 @@ const DRIVE_STEER_RATE := 1.65
 var cash := 18000
 var bank_balance := 0
 var loan_debt := 0
+var parts_inventory := {"engine": 0, "body": 0, "suspension": 0, "interior": 0}
+var test_drive_distance := 0.0
+var test_drive_seconds := 0.0
+var test_drive_active := false
+var test_drive_best_speed := 0.0
 var bank_panel: PanelContainer
 var bank_label: Label
 var selected_car: Node3D
@@ -58,6 +63,7 @@ func _save_game() -> void:
     config.set_value("player", "cash", cash)
     config.set_value("player", "bank_balance", bank_balance)
     config.set_value("player", "loan_debt", loan_debt)
+    config.set_value("player", "parts_inventory", parts_inventory)
     for car_index in range(cars.size()):
         var car := cars[car_index]
         if not is_instance_valid(car):
@@ -86,6 +92,9 @@ func _load_game() -> void:
     cash = int(config.get_value("player", "cash", cash))
     bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
     loan_debt = int(config.get_value("player", "loan_debt", loan_debt))
+    var saved_parts: Variant = config.get_value("player", "parts_inventory", parts_inventory)
+    if saved_parts is Dictionary:
+        parts_inventory = saved_parts
     for car in cars:
         if not is_instance_valid(car):
             continue
@@ -157,6 +166,7 @@ func _build_world() -> void:
             for dz in [-1.4, 1.4]:
                 _box(self, Vector3(x + dx, 1.3, -18 + dz), Vector3(0.12, 2.6, 0.12), Color(0.72, 0.72, 0.68))
     _build_bank()
+    _build_service_garage()
 
 func _build_bank() -> void:
     # Fictional in-game bank branch using the requested name; no real-world affiliation implied.
@@ -489,6 +499,112 @@ func _repair_component(component: String) -> void:
     _update_hud()
 
 
+func _build_service_garage() -> void:
+    var garage := Node3D.new()
+    garage.name = "Street_Strike_Service_Center"
+    garage.position = Vector3(20.0, 0.0, 9.0)
+    add_child(garage)
+    _box(garage, Vector3(0, 0.16, 0), Vector3(13.0, 0.32, 10.0), Color(0.10, 0.11, 0.12))
+    _box(garage, Vector3(0, 3.2, -4.7), Vector3(13.0, 6.4, 0.22), Color(0.16, 0.17, 0.18))
+    _box(garage, Vector3(-6.3, 3.2, 0), Vector3(0.22, 6.4, 9.5), Color(0.16, 0.17, 0.18))
+    _box(garage, Vector3(6.3, 3.2, 0), Vector3(0.22, 6.4, 9.5), Color(0.16, 0.17, 0.18))
+    _box(garage, Vector3(0, 6.45, 0), Vector3(13.0, 0.22, 10.0), Color(0.06, 0.07, 0.08))
+    _box(garage, Vector3(0, 4.7, -4.55), Vector3(8.5, 0.5, 0.12), Color(0.96, 0.70, 0.10))
+    var sign := Label3D.new()
+    sign.text = "STREET STRIKE • SERVICE"
+    sign.font_size = 56
+    sign.position = Vector3(0, 5.2, -4.42)
+    sign.modulate = Color(1.0, 0.82, 0.30)
+    garage.add_child(sign)
+    # A visible two-post service lift and work lights.
+    for x in [-2.4, 2.4]:
+        _box(garage, Vector3(x, 1.65, 0), Vector3(0.22, 3.3, 0.22), Color(0.92, 0.68, 0.08))
+        _box(garage, Vector3(x * 0.62, 0.55, 0), Vector3(1.35, 0.16, 0.42), Color(0.20, 0.22, 0.23))
+    _box(garage, Vector3(0, 3.5, 0), Vector3(5.4, 0.14, 0.22), Color(0.72, 0.73, 0.72))
+    var counter := _box(garage, Vector3(-4.2, 1.0, -2.6), Vector3(2.2, 1.8, 0.8), Color(0.11, 0.14, 0.16))
+    counter.name = "Parts_Counter"
+
+
+func _at_service_center() -> bool:
+    if is_driving and is_instance_valid(driving_car):
+        return driving_car.global_position.distance_to(Vector3(20.0, 0.0, 9.0)) < 9.0
+    return is_instance_valid(player) and player.global_position.distance_to(Vector3(20.0, 0.0, 9.0)) < 9.0
+
+
+func _service_target() -> Node3D:
+    if is_driving and is_instance_valid(driving_car):
+        return driving_car
+    return selected_car if is_instance_valid(selected_car) else null
+
+
+func _buy_service_part(component: String) -> void:
+    if not _at_service_center():
+        _say("Запчасти продаются только в сервисном центре STREET STRIKE.")
+        return
+    var prices := {"engine": 1450, "body": 900, "suspension": 1100, "interior": 650}
+    var part_price := int(prices.get(component, 1000))
+    if cash < part_price:
+        _say("Не хватает денег на запчасть. Цена $%d, наличные $%d." % [part_price, cash])
+        return
+    cash -= part_price
+    parts_inventory[component] = int(parts_inventory.get(component, 0)) + 1
+    _save_game()
+    _say("Куплена запчасть «%s». На складе: %d шт." % [component.to_upper(), parts_inventory[component]])
+    _update_hud()
+
+
+func _install_service_part(component: String) -> void:
+    if not _at_service_center():
+        _say("Установка запчастей доступна только в сервисном центре.")
+        return
+    var target := _service_target()
+    if not is_instance_valid(target) or not bool(target.get_meta("owned", false)):
+        _say("Для установки выбери свой автомобиль и загони его в сервис.")
+        return
+    if int(parts_inventory.get(component, 0)) <= 0:
+        _say("На складе нет этой детали. Сначала купи её в магазине запчастей.")
+        return
+    var health := int(target.get_meta(component, 100))
+    if health >= 100:
+        _say("Узел уже исправен. Не трать новую деталь.")
+        return
+    parts_inventory[component] = int(parts_inventory[component]) - 1
+    target.set_meta(component, 100)
+    var average := (int(target.get_meta("engine")) + int(target.get_meta("body")) + int(target.get_meta("suspension")) + int(target.get_meta("interior"))) / 4
+    target.set_meta("condition", average)
+    _save_game()
+    _say("Запчасть установлена: %s восстановлен до 100%%." % component.to_upper())
+    _update_hud()
+
+
+func _start_test_drive() -> void:
+    if not is_instance_valid(selected_car) or not bool(selected_car.get_meta("owned", false)):
+        _say("Для тест-драйва сначала выбери собственный автомобиль.")
+        return
+    if is_driving:
+        _say("Тест-драйв уже начат. Проедься и выйди из автомобиля для отчёта.")
+        return
+    if player.global_position.distance_to(selected_car.global_position) > 3.2:
+        _say("Подойди к водительской двери.")
+        return
+    test_drive_distance = 0.0
+    test_drive_seconds = 0.0
+    test_drive_best_speed = 0.0
+    test_drive_active = true
+    _toggle_vehicle()
+    _say("ТЕСТ-ДРАЙВ НАЧАТ. Проверь разгон, торможение и управляемость. Для отчёта выйди из машины.")
+
+
+func _finish_test_drive() -> void:
+    if not test_drive_active:
+        return
+    test_drive_active = false
+    var score := clampi(int(test_drive_distance * 2.0 + minf(test_drive_best_speed, 100.0) * 0.35 + minf(test_drive_seconds, 120.0) * 0.25), 0, 100)
+    if is_instance_valid(driving_car):
+        driving_car.set_meta("test_drive_score", score)
+    _say("ТЕСТ-ДРАЙВ ЗАВЕРШЁН\nДистанция: %.0f м • Время: %.0f с • Макс. скорость: %.0f км/ч\nОценка поездки: %d/100." % [test_drive_distance, test_drive_seconds, test_drive_best_speed, score])
+
+
 func _build_car_cockpit(car: Node3D) -> void:
     # Detailed procedural cabin: seats, dashboard, center console, wheel and pedals.
     var cabin_dark := Color(0.055, 0.065, 0.072)
@@ -722,7 +838,10 @@ func _exit_vehicle() -> void:
     cockpit_camera = false
     driving_car = null
     is_driving = false
-    _say("Ты вышел из автомобиля.")
+    if test_drive_active:
+        _finish_test_drive()
+    else:
+        _say("Ты вышел из автомобиля.")
 
 func _update_vehicle_drive(delta: float) -> void:
     if not is_instance_valid(driving_car):
@@ -751,6 +870,10 @@ func _update_vehicle_drive(delta: float) -> void:
     driving_car.velocity.z = forward.z * current_speed
     driving_car.velocity.y -= 22.0 * delta
     driving_car.move_and_slide()
+    if test_drive_active:
+        test_drive_seconds += delta
+        test_drive_distance += absf(current_speed) * delta
+        test_drive_best_speed = maxf(test_drive_best_speed, absf(current_speed) * 3.6)
 
 func _animate_vehicle_wheels(delta: float, speed: float, steer: float, steering_factor: float) -> void:
     if not is_instance_valid(driving_car):
@@ -915,6 +1038,15 @@ func _build_hud() -> void:
     _add_button(actions, "ХОДОВАЯ: РЕМОНТ", func(): _repair_component("suspension"))
     _add_button(actions, "САЛОН: РЕМОНТ", func(): _repair_component("interior"))
     _add_button(actions, "ПРОДАТЬ", _sell_car)
+    _add_button(actions, "ТЕСТ-ДРАЙВ", _start_test_drive)
+    _add_button(actions, "ЗАПЧАСТИ: МОТОР", func(): _buy_service_part("engine"))
+    _add_button(actions, "ЗАПЧАСТИ: КУЗОВ", func(): _buy_service_part("body"))
+    _add_button(actions, "ЗАПЧАСТИ: ХОДОВАЯ", func(): _buy_service_part("suspension"))
+    _add_button(actions, "ЗАПЧАСТИ: САЛОН", func(): _buy_service_part("interior"))
+    _add_button(actions, "УСТАНОВИТЬ МОТОР", func(): _install_service_part("engine"))
+    _add_button(actions, "УСТАНОВИТЬ КУЗОВ", func(): _install_service_part("body"))
+    _add_button(actions, "УСТАНОВИТЬ ХОДОВУЮ", func(): _install_service_part("suspension"))
+    _add_button(actions, "УСТАНОВИТЬ САЛОН", func(): _install_service_part("interior"))
     _add_button(actions, "СОХРАНИТЬ", _manual_save_game)
     _add_button(actions, "БАНК", _toggle_bank)
     var drive_controls := HBoxContainer.new()
