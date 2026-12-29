@@ -42,7 +42,7 @@ jobs:
       - name: Export Android APK
         run: |
           mkdir -p build/android
-          godot --headless --verbose --path NightDrop --export-debug "Android" "$GITHUB_WORKSPACE/build/android/OPEN-CITY-MOBILE.apk"
+          godot --headless --verbose --path NightDrop --export-debug "Android" "$GITHUB_WORKSPACE/build/android/OPEN-CITY-MOBILE.apk" --install-android-build-template
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
