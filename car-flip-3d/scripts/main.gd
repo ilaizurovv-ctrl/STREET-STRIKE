@@ -791,7 +791,7 @@ func _animate_driver(delta: float, speed: float, steer: float, throttle: float, 
 func _place_segment(limb: MeshInstance3D, a: Vector3, b: Vector3) -> void:
     limb.position = (a + b) * 0.5
     limb.scale.y = a.distance_to(b)
-    limb.quaternion = Basis(Vector3.UP, (b - a).normalized()).get_rotation_quaternion()
+    limb.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
