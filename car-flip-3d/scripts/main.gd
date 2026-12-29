@@ -227,7 +227,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.add_child(listing)
     cars.append(car)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
     if is_driving:
@@ -474,8 +474,10 @@ func _build_hud() -> void:
     var drive_controls := HBoxContainer.new()
     drive_controls.add_theme_constant_override("separation", 5)
     actions.add_child(drive_controls)
+    _add_hold_button(drive_controls, "◀", "drive_left")
     _add_hold_button(drive_controls, "ГАЗ", "drive_throttle")
     _add_hold_button(drive_controls, "ТОРМОЗ", "drive_brake")
+    _add_hold_button(drive_controls, "▶", "drive_right")
 
     # Bank dialog, styled to match the HUD.
     bank_panel = PanelContainer.new()
