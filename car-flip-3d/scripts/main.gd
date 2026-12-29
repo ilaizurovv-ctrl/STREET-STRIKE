@@ -207,9 +207,11 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     for x in [-0.68, 0.68]:
         _box(car, Vector3(x, 0.94, -2.055), Vector3(0.38, 0.2, 0.06), headlamp)
         _box(car, Vector3(x, 0.92, 2.055), Vector3(0.38, 0.2, 0.06), tail_lamp)
+    var wheel_nodes: Array[MeshInstance3D] = []
     for x in [-1.02, 1.02]:
         for z in [-1.32, 1.32]:
             var wheel := MeshInstance3D.new()
+            wheel.name = "Wheel_Front_Left" if x < 0 and z < 0 else "Wheel_Front_Right" if x > 0 and z < 0 else "Wheel_Rear_Left" if x < 0 else "Wheel_Rear_Right"
             var cylinder := CylinderMesh.new()
             cylinder.top_radius = 0.39
             cylinder.bottom_radius = 0.39
@@ -221,6 +223,10 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
             rubber.albedo_color = Color(0.025, 0.025, 0.028)
             wheel.material_override = rubber
             car.add_child(wheel)
+            wheel_nodes.append(wheel)
+    car.set_meta("wheel_nodes", wheel_nodes)
+    car.set_meta("wheel_spin", 0.0)
+    car.set_meta("steering_angle", 0.0)
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
     _build_car_cockpit(car)
@@ -295,12 +301,14 @@ func _build_car_cockpit(car: Node3D) -> void:
     var torus := TorusMesh.new()
     torus.inner_radius = 0.025
     torus.outer_radius = 0.055
+    wheel.name = "Steering_Wheel"
     wheel.mesh = torus
     wheel.position = Vector3(-0.55, 1.50, -0.42)
     wheel.rotation.x = deg_to_rad(90)
     wheel.scale = Vector3(3.0, 3.0, 1.0)
     wheel.material_override = _material(Color(0.025, 0.028, 0.03), 0.55)
     car.add_child(wheel)
+    car.set_meta("steering_wheel_node", wheel)
     _box(car, Vector3(-0.55, 1.50, -0.42), Vector3(0.13, 0.13, 0.055), Color(0.08, 0.09, 0.10))
     # Gear lever, boot and three pedals in the footwell.
     _box(car, Vector3(0.02, 1.08, -0.05), Vector3(0.30, 0.10, 0.48), cabin_dark)
@@ -521,12 +529,32 @@ func _update_vehicle_drive(delta: float) -> void:
         current_speed = move_toward(current_speed, 0.0, 3.0 * delta)
     var steering_factor := clampf(absf(current_speed) / 5.0, 0.0, 1.0)
     _animate_driver(delta, current_speed, steer, throttle, brake)
+    _animate_vehicle_wheels(delta, current_speed, steer, steering_factor)
     driving_car.rotate_y(-steer * DRIVE_STEER_RATE * steering_factor * delta * signf(current_speed if absf(current_speed) > 0.1 else 1.0))
     forward = -driving_car.global_transform.basis.z
     driving_car.velocity.x = forward.x * current_speed
     driving_car.velocity.z = forward.z * current_speed
     driving_car.velocity.y -= 22.0 * delta
     driving_car.move_and_slide()
+
+func _animate_vehicle_wheels(delta: float, speed: float, steer: float, steering_factor: float) -> void:
+    if not is_instance_valid(driving_car):
+        return
+    var wheels: Array = driving_car.get_meta("wheel_nodes", [])
+    var spin := float(driving_car.get_meta("wheel_spin", 0.0)) + speed * delta / 0.39
+    driving_car.set_meta("wheel_spin", spin)
+    var steering := steer * 0.48 * steering_factor
+    for i in range(wheels.size()):
+        var wheel := wheels[i] as Node3D
+        if not is_instance_valid(wheel):
+            continue
+        var is_front := wheel.name.to_lower().contains("front") or (i < 2 and wheels.size() == 4)
+        var base_z := PI * 0.5
+        wheel.rotation = Vector3(spin, steering if is_front else 0.0, base_z)
+    var steering_wheel := driving_car.get_meta("steering_wheel_node") as Node3D
+    if is_instance_valid(steering_wheel):
+        steering_wheel.rotation.z = PI * 0.5 - steer * 0.62 * steering_factor
+
 
 func _find_nearest_car() -> void:
     if is_driving:
