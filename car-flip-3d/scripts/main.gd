@@ -44,6 +44,7 @@ var phone_open := false
 var phone_tween: Tween
 var phone_button: Button
 var fuel_value_label: Label
+var driving_save_timer := 0.0
 const FUEL_TANK_LITERS := 60.0
 const FUEL_PRICE_PER_LITER := 2.5
 var fuel_station_position := Vector3(-20, 0, 10)
@@ -339,6 +340,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     listing.modulate = Color(1.0, 0.94, 0.76)
     listing.outline_size = 8
     car.add_child(listing)
+    car.set_meta("listing_label", listing)
     cars.append(car)
 
 
@@ -923,6 +925,8 @@ func _update_vehicle_drive(delta: float) -> void:
     driving_car.velocity.y -= 22.0 * delta
     driving_car.move_and_slide()
     var driven_distance := absf(current_speed) * delta
+    if driven_distance > 0.0:
+        car_mileage_add(driving_car, driven_distance)
     if driven_distance > 0.0 and fuel_before > 0.0:
         var fuel_used := minf(fuel_before, driven_distance * 0.00008)
         driving_car.set_meta("fuel", maxf(0.0, fuel_before - fuel_used))
@@ -930,10 +934,23 @@ func _update_vehicle_drive(delta: float) -> void:
             _say("Топливо закончилось! Доберись до АЗС накатом или выйди из машины.")
     if is_instance_valid(fuel_value_label):
         fuel_value_label.text = "⛽ %.1f л" % float(driving_car.get_meta("fuel", FUEL_TANK_LITERS))
+    driving_save_timer += delta
+    if driving_save_timer >= 10.0:
+        driving_save_timer = 0.0
+        _save_game()
     if test_drive_active:
         test_drive_seconds += delta
         test_drive_distance += absf(current_speed) * delta
         test_drive_best_speed = maxf(test_drive_best_speed, absf(current_speed) * 3.6)
+
+func car_mileage_add(car: Node3D, distance_meters: float) -> void:
+    if not is_instance_valid(car) or distance_meters <= 0.0:
+        return
+    var mileage := int(car.get_meta("mileage", 0)) + int(distance_meters)
+    car.set_meta("mileage", mileage)
+    var listing := car.get_meta("listing_label") as Label3D
+    if is_instance_valid(listing):
+        listing.text = "%s\\n%d г. • %d тыс. км\\nПродавец: %s\\n$%d" % [car.get_meta("car_name"), int(car.get_meta("year")), mileage / 1000, car.get_meta("seller"), int(car.get_meta("price"))]
 
 func _refuel_vehicle() -> void:
     if not is_driving or not is_instance_valid(driving_car):
