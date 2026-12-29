@@ -18,6 +18,8 @@ var test_drive_best_speed := 0.0
 var bank_panel: PanelContainer
 var bank_label: Label
 var selected_car: Node3D
+var selected_seller: Node3D
+var seller_npcs: Array[Node3D] = []
 var driving_car: CharacterBody3D
 var is_driving := false
 var gear_number := 1
@@ -344,6 +346,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.add_child(listing)
     car.set_meta("listing_label", listing)
     cars.append(car)
+    _spawn_seller_npc(car)
 
 
 func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
@@ -1005,6 +1008,70 @@ func _animate_vehicle_wheels(delta: float, speed: float, steer: float, steering_
         steering_wheel.rotation = steering_base + Vector3(0.0, 0.0, -steer * 0.62 * steering_factor)
 
 
+
+func _spawn_seller_npc(car: Node3D) -> void:
+    var npc := Node3D.new()
+    npc.name = "Seller_" + str(car.get_meta("seller"))
+    npc.position = car.position + Vector3(2.4, 0.0, 0.2)
+    npc.rotation.y = deg_to_rad(-90.0)
+    npc.set_meta("seller_name", str(car.get_meta("seller")))
+    npc.set_meta("seller_car", car)
+    npc.set_meta("talk_count", 0)
+    add_child(npc)
+    var suit_colors := [Color(0.12, 0.19, 0.27), Color(0.25, 0.22, 0.18), Color(0.12, 0.25, 0.21), Color(0.28, 0.15, 0.12)]
+    var suit: Color = suit_colors[seller_npcs.size() % suit_colors.size()]
+    _box(npc, Vector3(0, 1.05, 0), Vector3(0.58, 0.72, 0.30), suit)
+    _box(npc, Vector3(0, 1.43, 0.015), Vector3(0.34, 0.12, 0.32), Color(0.86, 0.68, 0.52))
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.17
+    head_mesh.height = 0.34
+    head.mesh = head_mesh
+    head.position = Vector3(0, 1.78, 0)
+    head.material_override = _make_material(Color(0.72, 0.52, 0.39))
+    npc.add_child(head)
+    _box(npc, Vector3(-0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit).rotation.z = deg_to_rad(-9)
+    _box(npc, Vector3(0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit).rotation.z = deg_to_rad(9)
+    _box(npc, Vector3(-0.15, 0.42, 0), Vector3(0.20, 0.72, 0.22), Color(0.10, 0.12, 0.16))
+    _box(npc, Vector3(0.15, 0.42, 0), Vector3(0.20, 0.72, 0.22), Color(0.10, 0.12, 0.16))
+    _box(npc, Vector3(-0.15, 0.06, -0.045), Vector3(0.25, 0.12, 0.38), Color(0.045, 0.05, 0.06))
+    _box(npc, Vector3(0.15, 0.06, -0.045), Vector3(0.25, 0.12, 0.38), Color(0.045, 0.05, 0.06))
+    var name_tag := Label3D.new()
+    name_tag.text = str(car.get_meta("seller")) + " • ПРОДАВЕЦ"
+    name_tag.font_size = 30
+    name_tag.position = Vector3(0, 2.25, 0)
+    name_tag.modulate = Color(1.0, 0.86, 0.48)
+    npc.add_child(name_tag)
+    seller_npcs.append(npc)
+
+
+func _talk_to_seller() -> void:
+    if not is_instance_valid(selected_seller):
+        _say("Подойди к продавцу возле автомобиля, чтобы поговорить.")
+        return
+    var car := selected_seller.get_meta("seller_car") as Node3D
+    if not is_instance_valid(car):
+        _say("Продавец уже ушёл.")
+        return
+    if bool(car.get_meta("owned", false)):
+        _say("%s: «Поздравляю с покупкой! Удачи на дороге»." % str(selected_seller.get_meta("seller_name")))
+        return
+    var count := int(selected_seller.get_meta("talk_count", 0)) + 1
+    selected_seller.set_meta("talk_count", count)
+    var seller_name := str(selected_seller.get_meta("seller_name"))
+    var car_name := str(car.get_meta("car_name"))
+    var price := int(car.get_meta("price"))
+    var condition := int(car.get_meta("condition"))
+    var discount := int(car.get_meta("discount"))
+    var lines := [
+        "«Здравствуйте! %s продаю не первый день. Машина на ходу, сами видите»." % car_name,
+        "«По технике честно расскажу: общее состояние примерно %d из 100. Осмотрите двигатель и подвеску»." % condition,
+        "«Цена $%d обсуждается. Уже уступил на $%d, но просто так дальше снижать не могу»." % [price, int(price * 0.06 * discount)],
+        "«Если готовы брать сегодня — нажмите ТОРГ. Но сначала внимательно проверьте кузов и мотор»."
+    ]
+    _say("%s: %s" % [seller_name, lines[(count - 1) % lines.size()] ])
+
+
 func _find_nearest_car() -> void:
     if is_driving or phone_open:
         return
@@ -1018,9 +1085,22 @@ func _find_nearest_car() -> void:
             distance = d
             nearest = car
     selected_car = nearest if distance < 6.0 else null
+    selected_seller = null
+    var seller_distance := 999.0
+    for seller in seller_npcs:
+        if not is_instance_valid(seller):
+            continue
+        var seller_d := player.global_position.distance_to(seller.global_position)
+        if seller_d < seller_distance:
+            seller_distance = seller_d
+            selected_seller = seller
+    if seller_distance >= 5.0:
+        selected_seller = null
     if selected_car:
         var name: String = selected_car.get_meta("car_name")
         info_label.text = "%s  •  %d м до машины" % [name, int(distance)]
+        if is_instance_valid(selected_seller):
+            info_label.text += "  •  Продавец: " + str(selected_seller.get_meta("seller_name"))
     else:
         info_label.text = "Подойди к автомобилю, чтобы взаимодействовать"
 
@@ -1268,6 +1348,7 @@ func _build_hud() -> void:
     root.add_child(actions)
     _add_button(actions, "СЕСТЬ / ВЫЙТИ", _toggle_vehicle)
     _add_button(actions, "КАМЕРА", _toggle_drive_camera)
+    _add_button(actions, "ПОГОВОРИТЬ", _talk_to_seller)
     _add_button(actions, "ОСМОТР", _inspect_car)
     _add_button(actions, "ДВИГАТЕЛЬ", func(): _inspect_component("engine"))
     _add_button(actions, "САЛОН", func(): _inspect_component("interior"))
