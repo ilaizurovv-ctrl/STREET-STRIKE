@@ -152,6 +152,9 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.position = pos
     car.set_meta("car_name", car_name)
     car.set_meta("price", price)
+    car.set_meta("year", 2005 + int(price % 16))
+    car.set_meta("mileage", 65000 + int(price % 11) * 12500)
+    car.set_meta("seller", ["Алексей", "Дмитрий", "Сергей", "Илья", "Максим", "Андрей"][cars.size() % 6])
     car.set_meta("condition", condition)
     car.set_meta("owned", false)
     car.set_meta("discount", 0)
@@ -181,6 +184,13 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
             car.add_child(wheel)
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
+    var listing := Label3D.new()
+    listing.text = "%s\\n%d г. • %d тыс. км\\n$%d" % [car_name, int(car.get_meta("year")), int(car.get_meta("mileage")) / 1000, price]
+    listing.font_size = 34
+    listing.position = Vector3(0, 3.0, 0)
+    listing.modulate = Color(1.0, 0.94, 0.76)
+    listing.outline_size = 8
+    car.add_child(listing)
     cars.append(car)
 
 func _process(delta: float) -> void:
