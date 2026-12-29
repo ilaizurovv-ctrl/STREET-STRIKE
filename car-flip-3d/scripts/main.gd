@@ -18,6 +18,10 @@ var info_label: Label
 var camera: Camera3D
 var player: CharacterBody3D
 var touch_move := Vector2.ZERO
+var move_touch_id := -1
+var speed_value_label: Label
+var radar_control: Control
+var joystick_control: Control
 
 func _ready() -> void:
     _build_world()
@@ -196,15 +200,20 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
 func _process(delta: float) -> void:
     if not is_instance_valid(player):
         return
-    var direction := Vector3.ZERO
-    direction += -player.global_transform.basis.z * (Input.get_action_strength("move_forward") - Input.get_action_strength("move_back"))
-    direction += player.global_transform.basis.x * (Input.get_action_strength("move_right") - Input.get_action_strength("move_left"))
-    direction.y = 0
-    direction = direction.normalized()
+    var forward := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+    var strafe := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+    var local_input := (Vector2(strafe, -forward) + touch_move).limit_length(1.0)
+    var direction := (player.global_transform.basis * Vector3(local_input.x, 0, local_input.y)).normalized()
     player.velocity.x = direction.x * WALK_SPEED
     player.velocity.z = direction.z * WALK_SPEED
     player.velocity.y -= 22.0 * delta
     player.move_and_slide()
+    if is_instance_valid(speed_value_label):
+        speed_value_label.text = str(int(Vector2(player.velocity.x, player.velocity.z).length() * 3.6))
+    if is_instance_valid(radar_control):
+        radar_control.queue_redraw()
+    if is_instance_valid(joystick_control):
+        joystick_control.queue_redraw()
     _find_nearest_car()
 
 func _find_nearest_car() -> void:
@@ -247,22 +256,28 @@ func _build_hud() -> void:
     compass.add_theme_color_override("font_color", Color(1.0, 0.82, 0.24))
     compass.add_theme_font_size_override("font_size", 15)
     map_box.add_child(compass)
-    var radar := Control.new()
-    radar.custom_minimum_size = Vector2(150, 125)
-    radar.draw.connect(func():
-        var center := radar.size * 0.5
-        radar.draw_rect(Rect2(Vector2.ZERO, radar.size), Color(0.12, 0.19, 0.17, 1.0), true)
+    radar_control = Control.new()
+    radar_control.custom_minimum_size = Vector2(150, 125)
+    radar_control.draw.connect(func():
+        var center := radar_control.size * 0.5
+        radar_control.draw_rect(Rect2(Vector2.ZERO, radar_control.size), Color(0.12, 0.19, 0.17, 1.0), true)
         for i in range(1, 5):
-            var x := float(i) * radar.size.x / 5.0
-            var y := float(i) * radar.size.y / 5.0
-            radar.draw_line(Vector2(x, 0), Vector2(x, radar.size.y), Color(0.56, 0.61, 0.53, 0.35), 2.0)
-            radar.draw_line(Vector2(0, y), Vector2(radar.size.x, y), Color(0.56, 0.61, 0.53, 0.35), 2.0)
-        radar.draw_line(Vector2(0, center.y + 22), Vector2(radar.size.x, center.y - 22), Color(0.72, 0.72, 0.66), 7.0)
-        radar.draw_line(Vector2(center.x - 25, 0), Vector2(center.x + 15, radar.size.y), Color(0.72, 0.72, 0.66), 6.0)
-        radar.draw_circle(center, 6.0, Color(0.98, 0.78, 0.12))
-        radar.draw_colored_polygon(PackedVector2Array([center + Vector2(0,-15), center + Vector2(-8,8), center + Vector2(8,8)]), Color(0.95,0.95,0.95))
+            var x := float(i) * radar_control.size.x / 5.0
+            var y := float(i) * radar_control.size.y / 5.0
+            radar_control.draw_line(Vector2(x, 0), Vector2(x, radar_control.size.y), Color(0.56, 0.61, 0.53, 0.35), 2.0)
+            radar_control.draw_line(Vector2(0, y), Vector2(radar_control.size.x, y), Color(0.56, 0.61, 0.53, 0.35), 2.0)
+        radar_control.draw_line(Vector2(0, center.y + 22), Vector2(radar_control.size.x, center.y - 22), Color(0.72, 0.72, 0.66), 7.0)
+        radar_control.draw_line(Vector2(center.x - 25, 0), Vector2(center.x + 15, radar_control.size.y), Color(0.72, 0.72, 0.66), 6.0)
+        for car in cars:
+            if is_instance_valid(car):
+                var p := center + Vector2(car.global_position.x, car.global_position.z) * 2.0
+                radar_control.draw_circle(p, 3.0, Color(0.95, 0.72, 0.12))
+        if is_instance_valid(player):
+            var player_dot := center + Vector2(player.global_position.x, player.global_position.z) * 2.0
+            radar_control.draw_circle(player_dot, 5.0, Color(0.2, 0.85, 1.0))
+            radar_control.draw_colored_polygon(PackedVector2Array([player_dot + Vector2(0,-12), player_dot + Vector2(-6,7), player_dot + Vector2(6,7)]), Color(1,1,1))
     )
-    map_box.add_child(radar)
+    map_box.add_child(radar_control)
 
     var stats := PanelContainer.new()
     stats.position = Vector2(210, 18)
@@ -354,20 +369,21 @@ func _build_hud() -> void:
     _add_button(bank_column, "ПОГАСИТЬ $1 000", _bank_repay)
     _add_button(bank_column, "ЗАКРЫТЬ", _toggle_bank)
 
-    # Bottom-left movement pad; button presses support multitouch.
-    var movement := GridContainer.new()
-    movement.columns = 3
-    movement.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    movement.position = Vector2(24, -170)
-    movement.add_theme_constant_override("h_separation", 6)
-    movement.add_theme_constant_override("v_separation", 6)
-    root.add_child(movement)
-    _add_hold_button(movement, "", "move_forward")
-    _add_hold_button(movement, "▲", "move_forward")
-    _add_hold_button(movement, "", "move_forward")
-    _add_hold_button(movement, "◀", "move_left")
-    _add_hold_button(movement, "▼", "move_back")
-    _add_hold_button(movement, "▶", "move_right")
+    # Bottom-left analog virtual joystick.
+    joystick_control = Control.new()
+    joystick_control.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    joystick_control.position = Vector2(22, -198)
+    joystick_control.custom_minimum_size = Vector2(176, 176)
+    joystick_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    joystick_control.draw.connect(func():
+        var center := Vector2(88, 88)
+        joystick_control.draw_circle(center, 76.0, Color(0.025, 0.035, 0.045, 0.48))
+        joystick_control.draw_arc(center, 76.0, 0.0, TAU, 64, Color(1,1,1,0.42), 2.0)
+        var knob := center + touch_move * 42.0
+        joystick_control.draw_circle(knob, 31.0, Color(0.96, 0.74, 0.16, 0.82))
+        joystick_control.draw_arc(knob, 31.0, 0.0, TAU, 48, Color(1,1,1,0.8), 2.0)
+    )
+    root.add_child(joystick_control)
 
     # Bottom-center speed/fuel display (walking speed until vehicle driving is implemented).
     var speed_panel := PanelContainer.new()
@@ -384,11 +400,11 @@ func _build_hud() -> void:
     fuel_label.text = "⛽  78%"
     fuel_label.add_theme_font_size_override("font_size", 15)
     speed_row.add_child(fuel_label)
-    var speed_label := Label.new()
-    speed_label.text = "0"
-    speed_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
-    speed_label.add_theme_font_size_override("font_size", 34)
-    speed_row.add_child(speed_label)
+    speed_value_label = Label.new()
+    speed_value_label.text = "0"
+    speed_value_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+    speed_value_label.add_theme_font_size_override("font_size", 34)
+    speed_row.add_child(speed_value_label)
     var unit_label := Label.new()
     unit_label.text = "КМ/Ч"
     unit_label.add_theme_font_size_override("font_size", 12)
@@ -589,20 +605,42 @@ func _update_hud() -> void:
     if is_instance_valid(bank_label):
         bank_label.text = "Счёт: $%d\\nНаличные: $%d\\nКредит к погашению: $%d" % [bank_balance, cash, loan_debt]
     
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+    var viewport_size := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
-        if event.pressed and event.position.x > get_viewport().size.x * 0.42:
-            look_touch_id = event.index
+        if event.pressed:
+            if event.position.x < 225.0 and event.position.y > viewport_size.y - 220.0:
+                move_touch_id = event.index
+                _update_virtual_stick(event.position, viewport_size)
+            elif event.position.x > viewport_size.x * 0.43 and event.position.x < viewport_size.x - 220.0 and event.position.y > 105.0 and event.position.y < viewport_size.y - 105.0 and not (is_instance_valid(bank_panel) and bank_panel.visible):
+                look_touch_id = event.index
+                last_touch = event.position
+        else:
+            if event.index == move_touch_id:
+                move_touch_id = -1
+                touch_move = Vector2.ZERO
+            if event.index == look_touch_id:
+                look_touch_id = -1
+    elif event is InputEventScreenDrag:
+        if event.index == move_touch_id:
+            _update_virtual_stick(event.position, viewport_size)
+        elif event.index == look_touch_id:
+            _apply_camera_drag(event.position - last_touch)
             last_touch = event.position
-        elif not event.pressed and event.index == look_touch_id:
-            look_touch_id = -1
-    elif event is InputEventScreenDrag and event.index == look_touch_id:
-        var delta := event.position - last_touch
-        player.rotate_y(-delta.x * LOOK_SENSITIVITY)
-        pitch = clamp(pitch - delta.y * LOOK_SENSITIVITY, -1.15, 1.15)
-        camera.rotation.x = pitch
-        last_touch = event.position
-    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-        player.rotate_y(-event.relative.x * LOOK_SENSITIVITY)
-        pitch = clamp(pitch - event.relative.y * LOOK_SENSITIVITY, -1.15, 1.15)
-        camera.rotation.x = pitch
+    if is_instance_valid(joystick_control):
+        joystick_control.queue_redraw()
+
+func _update_virtual_stick(position: Vector2, viewport_size: Vector2) -> void:
+    var center := Vector2(110.0, viewport_size.y - 110.0)
+    touch_move = ((position - center) / 72.0).limit_length(1.0)
+    if touch_move.length() < 0.12:
+        touch_move = Vector2.ZERO
+
+func _apply_camera_drag(delta: Vector2) -> void:
+    player.rotate_y(-delta.x * LOOK_SENSITIVITY)
+    pitch = clamp(pitch - delta.y * LOOK_SENSITIVITY, -1.15, 1.15)
+    camera.rotation.x = pitch
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+        _apply_camera_drag(event.relative)
