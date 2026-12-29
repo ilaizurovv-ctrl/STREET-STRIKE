@@ -561,6 +561,9 @@ func _install_service_part(component: String) -> void:
     if not is_instance_valid(target) or not bool(target.get_meta("owned", false)):
         _say("Для установки выбери свой автомобиль и загони его в сервис.")
         return
+    if target.global_position.distance_to(Vector3(20.0, 0.0, 9.0)) > 8.0:
+        _say("Автомобиль должен находиться на площадке сервисного центра.")
+        return
     if int(parts_inventory.get(component, 0)) <= 0:
         _say("На складе нет этой детали. Сначала купи её в магазине запчастей.")
         return
@@ -600,8 +603,8 @@ func _finish_test_drive() -> void:
         return
     test_drive_active = false
     var score := clampi(int(test_drive_distance * 2.0 + minf(test_drive_best_speed, 100.0) * 0.35 + minf(test_drive_seconds, 120.0) * 0.25), 0, 100)
-    if is_instance_valid(driving_car):
-        driving_car.set_meta("test_drive_score", score)
+    if is_instance_valid(selected_car):
+        selected_car.set_meta("test_drive_score", score)
     _say("ТЕСТ-ДРАЙВ ЗАВЕРШЁН\nДистанция: %.0f м • Время: %.0f с • Макс. скорость: %.0f км/ч\nОценка поездки: %d/100." % [test_drive_distance, test_drive_seconds, test_drive_best_speed, score])
 
 
