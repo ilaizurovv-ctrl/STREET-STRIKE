@@ -63,7 +63,7 @@ The current HUD uses a small native Godot 4.3 implementation rather than a third
 ## Career save and detailed vehicle inspection
 
 - Career progress is stored locally in `user://street_strike_save.cfg`: cash, bank balance, outstanding loan and each market vehicle's ownership, purchase price, condition and component wear.
-- Progress is loaded on startup and saved after purchases, sales, repairs and bank transactions. A manual **СОХРАНИТЬ** action is also available in the HUD.
+- Progress is loaded on startup and saved after purchases, sales, repairs and bank transactions. Career progression adds a three-stage introductory contract (buy, repair, sell), persistent XP, reputation and completed-deal count, with cash rewards for contract milestones. A manual **СОХРАНИТЬ** action is also available in the HUD.
 - Component inspection covers engine, body, suspension and interior. Each component has a separate repair action with a cost derived from its condition.
 - Procedural cars include a visible engine-bay blockout and trunk compartment with a spare wheel. The door/hood/trunk controls animate the corresponding procedural hinges.
 - Imported third-party vehicle models do not yet have verified door/hood/trunk hinge-node bindings. Their panels remain model-dependent; no unsupported claim of animated imported doors is made.
