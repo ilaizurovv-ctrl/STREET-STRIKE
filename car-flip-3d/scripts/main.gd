@@ -924,7 +924,7 @@ func _update_vehicle_drive(delta: float) -> void:
     driving_car.move_and_slide()
     var driven_distance := absf(current_speed) * delta
     if driven_distance > 0.0 and fuel_before > 0.0:
-        var fuel_used := minf(fuel_before, driven_distance * 0.0008)
+        var fuel_used := minf(fuel_before, driven_distance * 0.00008)
         driving_car.set_meta("fuel", maxf(0.0, fuel_before - fuel_used))
         if float(driving_car.get_meta("fuel")) <= 0.01:
             _say("Топливо закончилось! Доберись до АЗС накатом или выйди из машины.")
@@ -1554,7 +1554,7 @@ func _update_hud() -> void:
     if is_instance_valid(bank_label):
         bank_label.text = "Счёт: $%d\\nНаличные: $%d\\nКредит к погашению: $%d" % [bank_balance, cash, loan_debt]
     if is_instance_valid(fuel_value_label):
-        fuel_value_label.text = "⛽ %.1f л" % (float(driving_car.get_meta("fuel", FUEL_TANK_LITERS)) if is_driving and is_instance_valid(driving_car) else 0.0)
+        fuel_value_label.text = ("⛽ %.1f л" % float(driving_car.get_meta("fuel", FUEL_TANK_LITERS))) if is_driving and is_instance_valid(driving_car) else "⛽ АЗС"
     
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
