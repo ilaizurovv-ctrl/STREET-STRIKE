@@ -10,6 +10,12 @@ const DRIVE_STEER_RATE := 1.65
 var cash := 18000
 var bank_balance := 0
 var loan_debt := 0
+var career_xp := 0
+var reputation := 0
+var completed_deals := 0
+var mission_stage := 0
+var mission_label: Label
+var career_label: Label
 var parts_inventory := {"engine": 0, "body": 0, "suspension": 0, "interior": 0}
 var test_drive_distance := 0.0
 var test_drive_seconds := 0.0
@@ -77,6 +83,10 @@ func _save_game() -> void:
     config.set_value("player", "cash", cash)
     config.set_value("player", "bank_balance", bank_balance)
     config.set_value("player", "loan_debt", loan_debt)
+    config.set_value("career", "xp", career_xp)
+    config.set_value("career", "reputation", reputation)
+    config.set_value("career", "completed_deals", completed_deals)
+    config.set_value("career", "mission_stage", mission_stage)
     config.set_value("player", "parts_inventory", parts_inventory)
     for car_index in range(cars.size()):
         var car := cars[car_index]
@@ -109,6 +119,10 @@ func _load_game() -> void:
     cash = int(config.get_value("player", "cash", cash))
     bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
     loan_debt = int(config.get_value("player", "loan_debt", loan_debt))
+    career_xp = int(config.get_value("career", "xp", career_xp))
+    reputation = int(config.get_value("career", "reputation", reputation))
+    completed_deals = int(config.get_value("career", "completed_deals", completed_deals))
+    mission_stage = int(config.get_value("career", "mission_stage", mission_stage))
     var saved_parts: Variant = config.get_value("player", "parts_inventory", parts_inventory)
     if saved_parts is Dictionary:
         parts_inventory = saved_parts
@@ -536,6 +550,7 @@ func _repair_component(component: String) -> void:
         return
     cash -= cost
     selected_car.set_meta(component, 100)
+    _career_event("repair")
     var average := (int(selected_car.get_meta("engine")) + int(selected_car.get_meta("body")) + int(selected_car.get_meta("suspension")) + int(selected_car.get_meta("interior"))) / 4
     selected_car.set_meta("condition", average)
     _save_game()
@@ -1353,6 +1368,11 @@ func _build_hud() -> void:
     mission_col.add_child(mission_title)
     var mission_text := Label.new()
     mission_text.text = "Найди выгодную машину на авторынке"
+    mission_label = mission_text
+    career_label = Label.new()
+    career_label.add_theme_font_size_override("font_size", 12)
+    career_label.add_theme_color_override("font_color", Color(0.75, 0.82, 0.86))
+    mission_col.add_child(career_label)
     mission_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     mission_text.add_theme_font_size_override("font_size", 16)
     mission_col.add_child(mission_text)
@@ -1588,6 +1608,7 @@ func _buy_car() -> void:
     cash -= final_price
     selected_car.set_meta("owned", true)
     selected_car.set_meta("buy_price", final_price)
+    _career_event("buy")
     _save_game()
     _say("Покупка оформлена: %s за $%d. Теперь можно ремонтировать и перепродать." % [selected_car.get_meta("car_name"), final_price])
     _update_hud()
@@ -1627,6 +1648,7 @@ func _sell_car() -> void:
     var buy_price: int = selected_car.get_meta("buy_price")
     var profit := payout - buy_price
     cash += payout
+    _career_event("sell", profit)
     _say("Продано: %s. Выручка $%d. Результат сделки: %s$%d." % [selected_car.get_meta("car_name"), payout, "+" if profit >= 0 else "", profit])
     selected_car.queue_free()
     cars.erase(selected_car)
@@ -1690,11 +1712,48 @@ func _bank_repay() -> void:
     _say("Платёж принят: $%d. Остаток долга: $%d." % [payment, loan_debt])
     _update_hud()
 
+
+func _career_mission_text() -> String:
+    var missions := [
+        "ЗАДАНИЕ 1/3: купи первый автомобиль.",
+        "ЗАДАНИЕ 2/3: восстанови любой узел купленной машины.",
+        "ЗАДАНИЕ 3/3: продай автомобиль и закрой первую сделку.",
+        "КАРЬЕРА: первая сделка закрыта! Продолжай зарабатывать репутацию."
+    ]
+    return missions[mini(mission_stage, missions.size() - 1)]
+
+
+func _career_event(event_name: String, profit: int = 0) -> void:
+    var completed := false
+    if mission_stage == 0 and event_name == "buy":
+        mission_stage = 1
+        completed = true
+    elif mission_stage == 1 and event_name == "repair":
+        mission_stage = 2
+        completed = true
+    elif mission_stage == 2 and event_name == "sell":
+        mission_stage = 3
+        completed = true
+    if completed:
+        career_xp += 150
+        reputation += 5
+        cash += 500
+        _say("ЗАДАНИЕ ВЫПОЛНЕНО! +150 XP • +5 репутации • бонус $500.")
+    elif event_name == "sell":
+        career_xp += 50
+        reputation += 2 if profit >= 0 else 0
+    _update_hud()
+
+
 func _say(message: String) -> void:
     status_label.text = message
 
 func _update_hud() -> void:
     money_label.text = "НАЛИЧНЫЕ: $%d  |  БАНК: $%d  |  ДОЛГ: $%d" % [cash, bank_balance, loan_debt]
+    if is_instance_valid(career_label):
+        career_label.text = "РЕПУТАЦИЯ %d  •  XP %d  •  СДЕЛКИ %d" % [reputation, career_xp, completed_deals]
+    if is_instance_valid(mission_label):
+        mission_label.text = _career_mission_text()
     if is_instance_valid(bank_label):
         bank_label.text = "Счёт: $%d\\nНаличные: $%d\\nКредит к погашению: $%d" % [bank_balance, cash, loan_debt]
     if is_instance_valid(fuel_value_label):
