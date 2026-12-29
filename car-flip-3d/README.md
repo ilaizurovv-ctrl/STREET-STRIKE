@@ -35,6 +35,10 @@ The Tinkoff Bank name is used as an in-game fictional branch label; this project
 All original scripts in this folder are MIT-licensed. Third-party assets are not bundled.
 
 
+## Realistic vehicle asset research
+
+GitHub research shortlist for licensed GLB cars with actual cabins, LODs and moving parts: [docs/REALISTIC_VEHICLE_ASSETS.md](docs/REALISTIC_VEHICLE_ASSETS.md). The leading fleet candidate is mcfletch/blender-vehicles (CC0 exported models, full interiors and four LODs); a detailed CC0 sports-car model is also documented. These binary assets have not yet been imported or runtime-tested.
+
 ## Mobile HUD research
 
 The current HUD uses a small native Godot 4.3 implementation rather than a third-party dependency, avoiding version conflicts while keeping the project lightweight. GitHub shortlist and compatibility notes for optional future touch-control addons: [docs/MOBILE_HUD_RESEARCH.md](docs/MOBILE_HUD_RESEARCH.md). The current project targets Godot 4.3; newer UI kits requiring Godot 4.7 are not drop-in compatible.
