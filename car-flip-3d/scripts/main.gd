@@ -268,7 +268,7 @@ func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
     for child in car.get_children():
         if child is CollisionShape3D:
             continue
-        if child is MeshInstance3D or child.name == "Driver_Rig":
+        if child is MeshInstance3D or child.name == "Driver_Rig" or child.name.begins_with("Door_Hinge") or child.name == "Hood_Hinge" or child.name == "Trunk_Hinge":
             car.remove_child(child)
             child.queue_free()
     car.add_child(imported)
