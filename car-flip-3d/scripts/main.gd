@@ -1395,7 +1395,6 @@ func _build_hud() -> void:
     root.add_child(actions)
     _add_button(actions, "СЕСТЬ / ВЫЙТИ", _toggle_vehicle)
     _add_button(actions, "КАМЕРА", _toggle_drive_camera)
-    _add_button(actions, "ПОГОВОРИТЬ", _talk_to_seller)
     _add_button(actions, "ОСМОТР", _inspect_car)
     _add_button(actions, "ДВИГАТЕЛЬ", func(): _inspect_component("engine"))
     _add_button(actions, "САЛОН", func(): _inspect_component("interior"))
