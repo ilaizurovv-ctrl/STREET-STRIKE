@@ -48,6 +48,11 @@ func _ready() -> void:
     _update_hud()
     status_label.text = "Добро пожаловать на авторынок. Подойди к машине и осмотри её."
 
+func _manual_save_game() -> void:
+    _save_game()
+    _say("Прогресс сохранён.")
+
+
 func _save_game() -> void:
     var config := ConfigFile.new()
     config.set_value("player", "cash", cash)
@@ -910,7 +915,7 @@ func _build_hud() -> void:
     _add_button(actions, "ХОДОВАЯ: РЕМОНТ", func(): _repair_component("suspension"))
     _add_button(actions, "САЛОН: РЕМОНТ", func(): _repair_component("interior"))
     _add_button(actions, "ПРОДАТЬ", _sell_car)
-    _add_button(actions, "СОХРАНИТЬ", func(): _save_game(); _say("Прогресс сохранён."))
+    _add_button(actions, "СОХРАНИТЬ", _manual_save_game)
     _add_button(actions, "БАНК", _toggle_bank)
     var drive_controls := HBoxContainer.new()
     drive_controls.add_theme_constant_override("separation", 5)
