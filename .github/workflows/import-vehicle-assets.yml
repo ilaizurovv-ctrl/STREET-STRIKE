@@ -44,4 +44,6 @@ jobs:
             exit 0
           fi
           git commit -m "assets: import CC0 Spectral GT RS vehicle model"
+          git fetch origin car-flip-3d-android
+          git rebase origin/car-flip-3d-android
           git push origin HEAD:car-flip-3d-android
