@@ -17,6 +17,7 @@ var driving_car: CharacterBody3D
 var is_driving := false
 var gear_number := 1
 var gear_shift_timer := 0.0
+var cockpit_camera := false
 var cars: Array[Node3D] = []
 var pitch := 0.0
 var look_touch_id := -1
@@ -140,6 +141,8 @@ func _box(parent: Node, pos: Vector3, size: Vector3, color: Color) -> MeshInstan
     var material := StandardMaterial3D.new()
     material.albedo_color = color
     material.roughness = 0.78
+    if color.a < 0.999:
+        material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     mesh_instance.material_override = material
     parent.add_child(mesh_instance)
     return mesh_instance
@@ -418,11 +421,31 @@ func _toggle_vehicle() -> void:
     player.set_collision_mask(0)
     camera.get_parent().remove_child(camera)
     driving_car.add_child(camera)
-    camera.position = Vector3(0, 2.35, 6.6)
-    camera.rotation = Vector3(deg_to_rad(-12), 0, 0)
+    cockpit_camera = false
+    _apply_drive_camera()
     gear_number = 1
     gear_shift_timer = 0.0
     _say("Ты за рулём %s. W/ГАЗ — ехать, S/ТОРМОЗ — тормоз и задний ход, A/D — поворот. Нажми СЕСТЬ / ВЫЙТИ, чтобы выйти." % driving_car.get_meta("car_name"))
+
+
+func _toggle_drive_camera() -> void:
+    if not is_driving:
+        _say("Сначала сядь в автомобиль.")
+        return
+    cockpit_camera = not cockpit_camera
+    _apply_drive_camera()
+
+func _apply_drive_camera() -> void:
+    if not is_instance_valid(camera) or not is_instance_valid(driving_car):
+        return
+    if cockpit_camera:
+        camera.position = Vector3(-0.55, 1.68, 0.12)
+        camera.rotation = Vector3(deg_to_rad(-2), 0, 0)
+        _say("Камера: вид из салона. Руки на руле и переключение передач видны перед тобой.")
+    else:
+        camera.position = Vector3(0, 2.35, 6.6)
+        camera.rotation = Vector3(deg_to_rad(-12), 0, 0)
+        _say("Камера: вид сзади автомобиля.")
 
 func _exit_vehicle() -> void:
     if not is_instance_valid(driving_car):
@@ -439,6 +462,7 @@ func _exit_vehicle() -> void:
     player.set_collision_mask(1)
     player.visible = true
     driving_car.velocity = Vector3.ZERO
+    cockpit_camera = false
     driving_car = null
     is_driving = false
     _say("Ты вышел из автомобиля.")
@@ -596,6 +620,7 @@ func _build_hud() -> void:
     actions.add_theme_constant_override("separation", 7)
     root.add_child(actions)
     _add_button(actions, "СЕСТЬ / ВЫЙТИ", _toggle_vehicle)
+    _add_button(actions, "КАМЕРА", _toggle_drive_camera)
     _add_button(actions, "ОСМОТР", _inspect_car)
     _add_button(actions, "ТОРГ", _negotiate)
     _add_button(actions, "КУПИТЬ", _buy_car)
