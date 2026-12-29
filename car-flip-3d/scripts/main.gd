@@ -44,8 +44,54 @@ func _ready() -> void:
     _spawn_car("LADA Priora", Vector3(-5, 0, 4), Color(0.12, 0.12, 0.13), 9800, 91)
     _spawn_car("BMW E39", Vector3(0, 0, 4), Color(0.12, 0.32, 0.20), 16800, 76)
     _spawn_car("Audi 100", Vector3(5, 0, 4), Color(0.52, 0.12, 0.08), 8900, 43)
+    _load_game()
     _update_hud()
     status_label.text = "Добро пожаловать на авторынок. Подойди к машине и осмотри её."
+
+func _save_game() -> void:
+    var config := ConfigFile.new()
+    config.set_value("player", "cash", cash)
+    config.set_value("player", "bank_balance", bank_balance)
+    config.set_value("player", "loan_debt", loan_debt)
+    for car_index in range(cars.size()):
+        var car := cars[car_index]
+        if not is_instance_valid(car):
+            continue
+        var state := {
+            "owned": bool(car.get_meta("owned", false)),
+            "buy_price": int(car.get_meta("buy_price", 0)),
+            "engine": int(car.get_meta("engine", 100)),
+            "body": int(car.get_meta("body", 100)),
+            "suspension": int(car.get_meta("suspension", 100)),
+            "interior": int(car.get_meta("interior", 100)),
+            "condition": int(car.get_meta("condition", 100)),
+            "discount": int(car.get_meta("discount", 0))
+        }
+        config.set_value("cars", str(car.get_meta("car_name")), state)
+    var error := config.save("user://street_strike_save.cfg")
+    if error != OK:
+        push_warning("Could not save STREET STRIKE progress. Error: %s" % error)
+
+
+func _load_game() -> void:
+    var config := ConfigFile.new()
+    var error := config.load("user://street_strike_save.cfg")
+    if error != OK:
+        return
+    cash = int(config.get_value("player", "cash", cash))
+    bank_balance = int(config.get_value("player", "bank_balance", bank_balance))
+    loan_debt = int(config.get_value("player", "loan_debt", loan_debt))
+    for car in cars:
+        if not is_instance_valid(car):
+            continue
+        var car_name := str(car.get_meta("car_name"))
+        var state: Variant = config.get_value("cars", car_name, {})
+        if not state is Dictionary:
+            continue
+        for key in ["owned", "buy_price", "engine", "body", "suspension", "interior", "condition", "discount"]:
+            if state.has(key):
+                car.set_meta(key, state[key])
+
 
 func _build_world() -> void:
     var env := WorldEnvironment.new()
@@ -270,7 +316,7 @@ func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
     for child in car.get_children():
         if child is CollisionShape3D:
             continue
-        if child is MeshInstance3D or child.name == "Driver_Rig" or child.name.begins_with("Door_Hinge") or child.name == "Hood_Hinge" or child.name == "Trunk_Hinge":
+        if child is MeshInstance3D or child.name == "Driver_Rig" or child.name.begins_with("Door_Hinge") or child.name == "Hood_Hinge" or child.name == "Trunk_Hinge" or child.name == "Engine_Bay_Detail" or child.name == "Trunk_Compartment":
             car.remove_child(child)
             child.queue_free()
     car.add_child(imported)
@@ -433,6 +479,7 @@ func _repair_component(component: String) -> void:
     selected_car.set_meta(component, 100)
     var average := (int(selected_car.get_meta("engine")) + int(selected_car.get_meta("body")) + int(selected_car.get_meta("suspension")) + int(selected_car.get_meta("interior"))) / 4
     selected_car.set_meta("condition", average)
+    _save_game()
     _say("Узел восстановлен: %s. Стоимость $%d." % [component.to_upper(), cost])
     _update_hud()
 
@@ -863,6 +910,7 @@ func _build_hud() -> void:
     _add_button(actions, "ХОДОВАЯ: РЕМОНТ", func(): _repair_component("suspension"))
     _add_button(actions, "САЛОН: РЕМОНТ", func(): _repair_component("interior"))
     _add_button(actions, "ПРОДАТЬ", _sell_car)
+    _add_button(actions, "СОХРАНИТЬ", func(): _save_game(); _say("Прогресс сохранён."))
     _add_button(actions, "БАНК", _toggle_bank)
     var drive_controls := HBoxContainer.new()
     drive_controls.add_theme_constant_override("separation", 5)
@@ -1036,6 +1084,7 @@ func _buy_car() -> void:
     cash -= final_price
     selected_car.set_meta("owned", true)
     selected_car.set_meta("buy_price", final_price)
+    _save_game()
     _say("Покупка оформлена: %s за $%d. Теперь можно ремонтировать и перепродать." % [selected_car.get_meta("car_name"), final_price])
     _update_hud()
 
@@ -1060,6 +1109,7 @@ func _repair_car() -> void:
     selected_car.set_meta("suspension", 100)
     selected_car.set_meta("interior", 100)
     selected_car.set_meta("condition", 100)
+    _save_game()
     _say("Ремонт завершён: двигатель, кузов, подвеска и салон восстановлены. Стоимость: $%d." % cost)
     _update_hud()
 
@@ -1073,6 +1123,7 @@ func _sell_car() -> void:
     var buy_price: int = selected_car.get_meta("buy_price")
     var profit := payout - buy_price
     cash += payout
+    _save_game()
     _say("Продано: %s. Выручка $%d. Результат сделки: %s$%d." % [selected_car.get_meta("car_name"), payout, "+" if profit >= 0 else "", profit])
     selected_car.queue_free()
     cars.erase(selected_car)
@@ -1097,6 +1148,7 @@ func _bank_deposit() -> void:
         return
     cash -= 1000
     bank_balance += 1000
+    _save_game()
     _say("Внесено $1 000 на банковский счёт.")
     _update_hud()
 
@@ -1106,6 +1158,7 @@ func _bank_withdraw() -> void:
         return
     bank_balance -= 1000
     cash += 1000
+    _save_game()
     _say("Снято $1 000 с банковского счёта.")
     _update_hud()
 
@@ -1115,6 +1168,7 @@ func _bank_take_loan() -> void:
         return
     cash += 5000
     loan_debt = 5750
+    _save_game()
     _say("Кредит одобрен: $5 000. К возврату $5 750 (комиссия и проценты 15%).")
     _update_hud()
 
@@ -1128,6 +1182,7 @@ func _bank_repay() -> void:
     var payment := mini(1000, loan_debt)
     cash -= payment
     loan_debt -= payment
+    _save_game()
     _say("Платёж принят: $%d. Остаток долга: $%d." % [payment, loan_debt])
     _update_hud()
 
