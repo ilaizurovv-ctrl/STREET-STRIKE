@@ -3,6 +3,10 @@ extends Node3D
 const WALK_SPEED := 5.2
 const LOOK_SENSITIVITY := 0.003
 var cash := 18000
+var bank_balance := 0
+var loan_debt := 0
+var bank_panel: PanelContainer
+var bank_label: Label
 var selected_car: Node3D
 var cars: Array[Node3D] = []
 var pitch := 0.0
@@ -34,32 +38,84 @@ func _build_world() -> void:
     environment.background_mode = Environment.BG_SKY
     environment.sky = Sky.new()
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.72, 0.78, 0.88)
-    environment.ambient_light_energy = 0.65
+    environment.ambient_light_color = Color(0.78, 0.82, 0.90)
+    environment.ambient_light_energy = 0.8
     env.environment = environment
     add_child(env)
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.25
+    sun.light_energy = 1.4
     sun.shadow_enabled = true
     add_child(sun)
 
-    _box(self, Vector3(0, -0.3, 0), Vector3(34, 0.5, 28), Color(0.20, 0.22, 0.24))
+    # Open-air used-car market: asphalt lot, marked parking bays and perimeter fencing.
+    _box(self, Vector3(0, -0.3, 0), Vector3(64, 0.5, 58), Color(0.17, 0.18, 0.19))
     var floor_body := StaticBody3D.new()
     floor_body.position = Vector3(0, -0.3, 0)
     var floor_collision := CollisionShape3D.new()
     var floor_shape := BoxShape3D.new()
-    floor_shape.size = Vector3(34, 0.5, 28)
+    floor_shape.size = Vector3(64, 0.5, 58)
     floor_collision.shape = floor_shape
     floor_body.add_child(floor_collision)
     add_child(floor_body)
-    _box(self, Vector3(0, 4, -15), Vector3(34, 8, 0.5), Color(0.34, 0.37, 0.40))
-    _box(self, Vector3(-17, 3, 0), Vector3(0.5, 6, 30), Color(0.28, 0.31, 0.34))
-    _box(self, Vector3(17, 3, 0), Vector3(0.5, 6, 30), Color(0.28, 0.31, 0.34))
-    _box(self, Vector3(0, 7.8, -8), Vector3(34, 0.35, 14), Color(0.12, 0.14, 0.16))
+
+    # Main access road and parking bay markings.
+    _box(self, Vector3(0, 0.012, 17), Vector3(58, 0.025, 7), Color(0.11, 0.12, 0.13))
+    for x in range(-27, 29, 6):
+        _box(self, Vector3(x, 0.025, 17), Vector3(2.5, 0.025, 0.12), Color(0.88, 0.82, 0.58))
     for x in [-12, -6, 0, 6, 12]:
-        _box(self, Vector3(x, 0.01, 0), Vector3(0.08, 0.02, 25), Color(0.85, 0.72, 0.24))
+        for z in [-9, -1, 7]:
+            _box(self, Vector3(x, 0.018, z), Vector3(0.08, 0.025, 5.2), Color(0.86, 0.82, 0.67))
+
+    # Low perimeter fence, entrance posts and market signage.
+    for x in range(-30, 31, 5):
+        _box(self, Vector3(x, 1.0, -27), Vector3(0.18, 2.0, 0.18), Color(0.30, 0.32, 0.33))
+        _box(self, Vector3(x, 1.0, 27), Vector3(0.18, 2.0, 0.18), Color(0.30, 0.32, 0.33))
+    _box(self, Vector3(0, 1.75, -27), Vector3(60, 0.16, 0.16), Color(0.30, 0.32, 0.33))
+    _box(self, Vector3(0, 1.75, 27), Vector3(60, 0.16, 0.16), Color(0.30, 0.32, 0.33))
+    _box(self, Vector3(-29, 1.0, 0), Vector3(0.18, 2.0, 54), Color(0.30, 0.32, 0.33))
+    _box(self, Vector3(29, 1.0, 0), Vector3(0.18, 2.0, 54), Color(0.30, 0.32, 0.33))
+
+    var market_sign := Label3D.new()
+    market_sign.text = "АВТОРЫНОК • АВТО С ПРОБЕГОМ"
+    market_sign.font_size = 64
+    market_sign.position = Vector3(0, 4.2, -26.5)
+    market_sign.modulate = Color(1.0, 0.88, 0.52)
+    add_child(market_sign)
+
+    # Seller canopies and small trade kiosks along the market edge.
+    for x in [-19, -10, 0, 10, 19]:
+        _box(self, Vector3(x, 2.7, -18), Vector3(4.5, 0.18, 3.5), Color(0.48, 0.12, 0.10) if int(x) % 2 == 0 else Color(0.12, 0.25, 0.42))
+        for dx in [-2.0, 2.0]:
+            for dz in [-1.4, 1.4]:
+                _box(self, Vector3(x + dx, 1.3, -18 + dz), Vector3(0.12, 2.6, 0.12), Color(0.72, 0.72, 0.68))
+    _build_bank()
+
+func _build_bank() -> void:
+    # Fictional in-game bank branch using the requested name; no real-world affiliation implied.
+    var bank := Node3D.new()
+    bank.name = "Tinkoff_Bank"
+    bank.position = Vector3(13, 0, -1)
+    add_child(bank)
+    _box(bank, Vector3(0, 2.0, 0), Vector3(10, 4.0, 7), Color(0.91, 0.91, 0.88))
+    _box(bank, Vector3(0, 4.1, 0), Vector3(10.5, 0.28, 7.5), Color(0.10, 0.11, 0.12))
+    _box(bank, Vector3(0, 2.0, -3.58), Vector3(9.4, 1.0, 0.12), Color(0.98, 0.73, 0.08))
+    _box(bank, Vector3(-2.8, 1.45, -3.66), Vector3(2.1, 2.5, 0.12), Color(0.18, 0.28, 0.34))
+    _box(bank, Vector3(2.8, 1.45, -3.66), Vector3(2.1, 2.5, 0.12), Color(0.18, 0.28, 0.34))
+    _box(bank, Vector3(0, 1.35, -3.72), Vector3(1.45, 2.7, 0.16), Color(0.14, 0.18, 0.21))
+    var sign := Label3D.new()
+    sign.text = "TINKOFF BANK"
+    sign.font_size = 96
+    sign.position = Vector3(0, 3.0, -3.82)
+    sign.modulate = Color(0.12, 0.12, 0.12)
+    bank.add_child(sign)
+    var subtitle := Label3D.new()
+    subtitle.text = "БАНК • КРЕДИТЫ • СЧЁТ"
+    subtitle.font_size = 36
+    subtitle.position = Vector3(0, 0.35, -3.85)
+    subtitle.modulate = Color(0.12, 0.12, 0.12)
+    bank.add_child(subtitle)
 
 func _box(parent: Node, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
@@ -189,6 +245,29 @@ func _build_hud() -> void:
     _add_button(actions, "КУПИТЬ", _buy_car)
     _add_button(actions, "РЕМОНТ", _repair_car)
     _add_button(actions, "ПРОДАТЬ", _sell_car)
+    _add_button(actions, "БАНК", _toggle_bank)
+
+    bank_panel = PanelContainer.new()
+    bank_panel.position = Vector2(0, 110)
+    bank_panel.set_anchors_preset(Control.PRESET_CENTER)
+    bank_panel.custom_minimum_size = Vector2(360, 310)
+    bank_panel.visible = false
+    layer.add_child(bank_panel)
+    var bank_column := VBoxContainer.new()
+    bank_panel.add_child(bank_column)
+    var bank_title := Label.new()
+    bank_title.text = "TINKOFF BANK — ОТДЕЛЕНИЕ"
+    bank_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    bank_title.add_theme_font_size_override("font_size", 22)
+    bank_column.add_child(bank_title)
+    bank_label = Label.new()
+    bank_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    bank_column.add_child(bank_label)
+    _add_button(bank_column, "ВНЕСТИ $1 000", _bank_deposit)
+    _add_button(bank_column, "СНЯТЬ $1 000", _bank_withdraw)
+    _add_button(bank_column, "ВЗЯТЬ КРЕДИТ $5 000", _bank_take_loan)
+    _add_button(bank_column, "ПОГАСИТЬ $1 000", _bank_repay)
+    _add_button(bank_column, "ЗАКРЫТЬ", _toggle_bank)
 
     var movement := GridContainer.new()
     movement.columns = 3
@@ -318,11 +397,65 @@ func _sell_car() -> void:
     selected_car = null
     _update_hud()
 
+func _toggle_bank() -> void:
+    if not is_instance_valid(bank_panel):
+        return
+    if not bank_panel.visible:
+        if not is_instance_valid(player) or player.global_position.distance_to(Vector3(13, 0, -1)) > 9.0:
+            _say("Подойди к зданию Tinkoff Bank, чтобы воспользоваться услугами банка.")
+            return
+        bank_panel.visible = true
+        _update_hud()
+    else:
+        bank_panel.visible = false
+
+func _bank_deposit() -> void:
+    if cash < 1000:
+        _say("Для внесения нужно минимум $1 000 наличными.")
+        return
+    cash -= 1000
+    bank_balance += 1000
+    _say("Внесено $1 000 на банковский счёт.")
+    _update_hud()
+
+func _bank_withdraw() -> void:
+    if bank_balance < 1000:
+        _say("На счёте недостаточно средств для снятия $1 000.")
+        return
+    bank_balance -= 1000
+    cash += 1000
+    _say("Снято $1 000 с банковского счёта.")
+    _update_hud()
+
+func _bank_take_loan() -> void:
+    if loan_debt > 0:
+        _say("Сначала погаси текущий кредит.")
+        return
+    cash += 5000
+    loan_debt = 5750
+    _say("Кредит одобрен: $5 000. К возврату $5 750 (комиссия и проценты 15%).")
+    _update_hud()
+
+func _bank_repay() -> void:
+    if loan_debt <= 0:
+        _say("У тебя нет активного кредита.")
+        return
+    if cash < 1000:
+        _say("Для платежа нужно $1 000 наличными.")
+        return
+    var payment := mini(1000, loan_debt)
+    cash -= payment
+    loan_debt -= payment
+    _say("Платёж принят: $%d. Остаток долга: $%d." % [payment, loan_debt])
+    _update_hud()
+
 func _say(message: String) -> void:
     status_label.text = message
 
 func _update_hud() -> void:
-    money_label.text = "НАЛИЧНЫЕ: $%d" % cash
+    money_label.text = "НАЛИЧНЫЕ: $%d  |  БАНК: $%d  |  ДОЛГ: $%d" % [cash, bank_balance, loan_debt]
+    if is_instance_valid(bank_label):
+        bank_label.text = "Счёт: $%d\\nНаличные: $%d\\nКредит к погашению: $%d" % [bank_balance, cash, loan_debt]
     
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
