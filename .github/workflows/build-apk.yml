@@ -66,9 +66,6 @@ jobs:
           godot --headless --editor --path "${PROJECT_DIR}" --quit
           godot --headless --path "${PROJECT_DIR}" --quit-after 3
 
-      - name: Install Android build template
-        run: godot --headless --editor --path "${PROJECT_DIR}" --install-android-build-template --quit
-
       - name: Export debug APK
         run: |
           mkdir -p build/android
