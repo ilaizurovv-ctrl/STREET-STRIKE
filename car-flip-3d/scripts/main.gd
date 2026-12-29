@@ -1028,10 +1028,14 @@ func _spawn_seller_npc(car: Node3D) -> void:
     head_mesh.height = 0.34
     head.mesh = head_mesh
     head.position = Vector3(0, 1.78, 0)
-    head.material_override = _make_material(Color(0.72, 0.52, 0.39))
+    var skin := StandardMaterial3D.new()
+    skin.albedo_color = Color(0.72, 0.52, 0.39)
+    head.material_override = skin
     npc.add_child(head)
-    _box(npc, Vector3(-0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit).rotation.z = deg_to_rad(-9)
-    _box(npc, Vector3(0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit).rotation.z = deg_to_rad(9)
+    var left_arm := _box(npc, Vector3(-0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit)
+    left_arm.rotation.z = deg_to_rad(-9)
+    var right_arm := _box(npc, Vector3(0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit)
+    right_arm.rotation.z = deg_to_rad(9)
     _box(npc, Vector3(-0.15, 0.42, 0), Vector3(0.20, 0.72, 0.22), Color(0.10, 0.12, 0.16))
     _box(npc, Vector3(0.15, 0.42, 0), Vector3(0.20, 0.72, 0.22), Color(0.10, 0.12, 0.16))
     _box(npc, Vector3(-0.15, 0.06, -0.045), Vector3(0.25, 0.12, 0.38), Color(0.045, 0.05, 0.06))
