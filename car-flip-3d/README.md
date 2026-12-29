@@ -55,3 +55,13 @@ The current HUD uses a small native Godot 4.3 implementation rather than a third
 - Procedural fallback vehicles animate wheel rotation from linear speed and steer the front wheels with the driving input; the steering wheel turns with the driver's steering input.
 - Imported GLB vehicles are scanned for wheel/tire and steering-wheel nodes by node name so matching model parts can receive the same animation.
 - Wheel-node naming and pivot orientation vary between third-party models. The imported asset's node mapping and visual result still require an in-editor Godot check; the current CI validates project import and headless startup only.
+
+
+## Career save and detailed vehicle inspection
+
+- Career progress is stored locally in `user://street_strike_save.cfg`: cash, bank balance, outstanding loan and each market vehicle's ownership, purchase price, condition and component wear.
+- Progress is loaded on startup and saved after purchases, sales, repairs and bank transactions. A manual **СОХРАНИТЬ** action is also available in the HUD.
+- Component inspection covers engine, body, suspension and interior. Each component has a separate repair action with a cost derived from its condition.
+- Procedural cars include a visible engine-bay blockout and trunk compartment with a spare wheel. The door/hood/trunk controls animate the corresponding procedural hinges.
+- Imported third-party vehicle models do not yet have verified door/hood/trunk hinge-node bindings. Their panels remain model-dependent; no unsupported claim of animated imported doors is made.
+- This is a local single-device save; cloud sync and multiple save slots are not implemented.
