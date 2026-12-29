@@ -2,12 +2,19 @@ extends Node3D
 
 const WALK_SPEED := 5.2
 const LOOK_SENSITIVITY := 0.003
+const DRIVE_ACCELERATION := 12.0
+const DRIVE_BRAKE := 22.0
+const DRIVE_MAX_SPEED := 32.0
+const DRIVE_REVERSE_SPEED := 10.0
+const DRIVE_STEER_RATE := 1.65
 var cash := 18000
 var bank_balance := 0
 var loan_debt := 0
 var bank_panel: PanelContainer
 var bank_label: Label
 var selected_car: Node3D
+var driving_car: CharacterBody3D
+var is_driving := false
 var cars: Array[Node3D] = []
 var pitch := 0.0
 var look_touch_id := -1
@@ -24,6 +31,7 @@ var radar_control: Control
 var joystick_control: Control
 
 func _ready() -> void:
+    _ensure_drive_input_actions()
     _build_world()
     _build_player()
     _build_hud()
@@ -151,7 +159,7 @@ func _build_player() -> void:
     player.add_child(camera)
 
 func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condition: int) -> void:
-    var car := Node3D.new()
+    var car := CharacterBody3D.new()
     car.name = car_name.replace(" ", "_")
     car.position = pos
     car.set_meta("car_name", car_name)
@@ -169,15 +177,13 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.set_meta("interior", clampi(condition + int(price % 13) - 6, 20, 100))
     car.set_meta("diagnosed", false)
     add_child(car)
-    # Parked vehicle collision prevents the player walking through the body.
-    var parked_body := StaticBody3D.new()
+    # Vehicle collision is attached to the CharacterBody3D so it can also be driven.
     var parked_collision := CollisionShape3D.new()
     var parked_shape := BoxShape3D.new()
     parked_shape.size = Vector3(2.05, 1.25, 4.1)
     parked_collision.shape = parked_shape
     parked_collision.position.y = 0.72
-    parked_body.add_child(parked_collision)
-    car.add_child(parked_body)
+    car.add_child(parked_collision)
     # Body, cabin and exterior details.
     _box(car, Vector3(0, 0.78, 0), Vector3(2.0, 0.62, 4.0), paint)
     _box(car, Vector3(0, 1.27, -0.18), Vector3(1.72, 0.62, 1.95), Color(0.12, 0.18, 0.22))
@@ -224,6 +230,13 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
 func _process(delta: float) -> void:
     if not is_instance_valid(player):
         return
+    if is_driving:
+        _update_vehicle_drive(delta)
+        if is_instance_valid(speed_value_label) and is_instance_valid(driving_car):
+            speed_value_label.text = str(int(driving_car.velocity.length() * 3.6))
+        if is_instance_valid(radar_control):
+            radar_control.queue_redraw()
+        return
     var forward := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
     var strafe := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
     var local_input := (Vector2(strafe, -forward) + touch_move).limit_length(1.0)
@@ -240,7 +253,95 @@ func _process(delta: float) -> void:
         joystick_control.queue_redraw()
     _find_nearest_car()
 
+
+func _ensure_drive_input_actions() -> void:
+    for action in ["drive_throttle", "drive_brake", "drive_left", "drive_right"]:
+        if not InputMap.has_action(action):
+            InputMap.add_action(action)
+    var key_map := {
+        "drive_throttle": KEY_W,
+        "drive_brake": KEY_S,
+        "drive_left": KEY_A,
+        "drive_right": KEY_D
+    }
+    for action in key_map:
+        var event := InputEventKey.new()
+        event.physical_keycode = key_map[action]
+        InputMap.action_add_event(action, event)
+
+func _toggle_vehicle() -> void:
+    if is_driving:
+        _exit_vehicle()
+        return
+    if not is_instance_valid(selected_car):
+        _say("Подойди вплотную к автомобилю, чтобы сесть за руль.")
+        return
+    if player.global_position.distance_to(selected_car.global_position) > 3.2:
+        _say("Подойди ближе к водительской двери.")
+        return
+    driving_car = selected_car as CharacterBody3D
+    if not is_instance_valid(driving_car):
+        _say("Этот автомобиль пока нельзя вести.")
+        return
+    is_driving = true
+    player.velocity = Vector3.ZERO
+    player.visible = false
+    player.set_collision_layer(0)
+    player.set_collision_mask(0)
+    camera.get_parent().remove_child(camera)
+    driving_car.add_child(camera)
+    camera.position = Vector3(0, 3.1, 7.0)
+    camera.rotation = Vector3(deg_to_rad(-13), PI, 0)
+    _say("Ты за рулём %s. W/ГАЗ — ехать, S/ТОРМОЗ — тормоз и задний ход, A/D — поворот. Нажми СЕСТЬ / ВЫЙТИ, чтобы выйти." % driving_car.get_meta("car_name"))
+
+func _exit_vehicle() -> void:
+    if not is_instance_valid(driving_car):
+        is_driving = false
+        return
+    var exit_position := driving_car.global_position + driving_car.global_transform.basis.x * 2.0
+    camera.get_parent().remove_child(camera)
+    player.add_child(camera)
+    camera.position = Vector3(0, 1.55, 0)
+    camera.rotation = Vector3(pitch, 0, 0)
+    player.global_position = exit_position + Vector3.UP * 0.1
+    player.velocity = Vector3.ZERO
+    player.set_collision_layer(1)
+    player.set_collision_mask(1)
+    player.visible = true
+    driving_car.velocity = Vector3.ZERO
+    driving_car = null
+    is_driving = false
+    _say("Ты вышел из автомобиля.")
+
+func _update_vehicle_drive(delta: float) -> void:
+    if not is_instance_valid(driving_car):
+        _exit_vehicle()
+        return
+    var throttle := Input.get_action_strength("drive_throttle")
+    var brake := Input.get_action_strength("drive_brake")
+    var steer := Input.get_action_strength("drive_right") - Input.get_action_strength("drive_left")
+    var forward := -driving_car.global_transform.basis.z
+    var current_speed := driving_car.velocity.dot(forward)
+    if throttle > 0.0:
+        current_speed = move_toward(current_speed, DRIVE_MAX_SPEED, DRIVE_ACCELERATION * throttle * delta)
+    elif brake > 0.0:
+        if current_speed > 1.0:
+            current_speed = move_toward(current_speed, 0.0, DRIVE_BRAKE * brake * delta)
+        else:
+            current_speed = move_toward(current_speed, -DRIVE_REVERSE_SPEED, DRIVE_ACCELERATION * 0.55 * brake * delta)
+    else:
+        current_speed = move_toward(current_speed, 0.0, 3.0 * delta)
+    var steering_factor := clampf(absf(current_speed) / 5.0, 0.0, 1.0)
+    driving_car.rotate_y(-steer * DRIVE_STEER_RATE * steering_factor * delta * signf(current_speed if absf(current_speed) > 0.1 else 1.0))
+    forward = -driving_car.global_transform.basis.z
+    driving_car.velocity.x = forward.x * current_speed
+    driving_car.velocity.z = forward.z * current_speed
+    driving_car.velocity.y -= 22.0 * delta
+    driving_car.move_and_slide()
+
 func _find_nearest_car() -> void:
+    if is_driving:
+        return
     var nearest: Node3D
     var distance := 999.0
     for car in cars:
@@ -363,12 +464,18 @@ func _build_hud() -> void:
     actions.position = Vector2(-205, -120)
     actions.add_theme_constant_override("separation", 7)
     root.add_child(actions)
+    _add_button(actions, "СЕСТЬ / ВЫЙТИ", _toggle_vehicle)
     _add_button(actions, "ОСМОТР", _inspect_car)
     _add_button(actions, "ТОРГ", _negotiate)
     _add_button(actions, "КУПИТЬ", _buy_car)
     _add_button(actions, "РЕМОНТ", _repair_car)
     _add_button(actions, "ПРОДАТЬ", _sell_car)
     _add_button(actions, "БАНК", _toggle_bank)
+    var drive_controls := HBoxContainer.new()
+    drive_controls.add_theme_constant_override("separation", 5)
+    actions.add_child(drive_controls)
+    _add_hold_button(drive_controls, "ГАЗ", "drive_throttle")
+    _add_hold_button(drive_controls, "ТОРМОЗ", "drive_brake")
 
     # Bank dialog, styled to match the HUD.
     bank_panel = PanelContainer.new()
