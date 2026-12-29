@@ -74,3 +74,12 @@ The current HUD uses a small native Godot 4.3 implementation rather than a third
 - A part can only be installed when the owned vehicle is physically at the service bay. Installation consumes one matching part and restores that component to 100 condition.
 - The test-drive action starts a drive in an owned vehicle and tracks driven distance, elapsed time and maximum speed. Exiting the vehicle produces a 0–100 trip score and stores it on the vehicle for the current session.
 - The service center and parts shop are represented in the existing action HUD; approach the service building to use the parts counter and lift.
+
+
+## In-game smartphone (STREET OS)
+
+- A first-person smartphone can be raised/lowered with a tweened hand-and-device animation. On desktop press `P`; on Android tap the `ТЕЛЕФОН` HUD control. The phone can also be dismissed with the on-screen close control.
+- Opening the phone animates the player's hand and phone into view, slides the portrait phone interface into the center-right of the landscape display, and subtly tilts the camera down. Closing reverses the motion.
+- STREET OS includes quick screens for the nearby market vehicle, cash/bank/loan balances, service-parts inventory, and career status.
+- The phone prop follows the active camera, including when the camera is reparented into a vehicle. Gameplay movement and camera-look touch input are suppressed while the phone is open.
+- The phone interface is a native Godot Control overlay and the hand/device prop is procedural 3D geometry. It is not a real-world phone integration.
