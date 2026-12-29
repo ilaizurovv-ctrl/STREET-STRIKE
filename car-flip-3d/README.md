@@ -27,3 +27,8 @@ Install the matching Godot export templates and configure Android SDK/JDK in Edi
 
 The Tinkoff Bank name is used as an in-game fictional branch label; this project is not affiliated with or endorsed by Tinkoff.
 All original scripts in this folder are MIT-licensed. Third-party assets are not bundled.
+
+
+## Mobile HUD research
+
+GitHub shortlist and compatibility notes for the planned Android HUD: [docs/MOBILE_HUD_RESEARCH.md](docs/MOBILE_HUD_RESEARCH.md). The current project targets Godot 4.3; newer UI kits requiring Godot 4.7 are not drop-in compatible.
