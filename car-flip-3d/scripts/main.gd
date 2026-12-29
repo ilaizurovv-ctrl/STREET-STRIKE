@@ -37,6 +37,12 @@ var move_touch_id := -1
 var speed_value_label: Label
 var radar_control: Control
 var joystick_control: Control
+var phone_panel: PanelContainer
+var phone_screen_label: Label
+var phone_hand: Node3D
+var phone_open := false
+var phone_tween: Tween
+var phone_button: Button
 
 func _ready() -> void:
     _ensure_drive_input_actions()
@@ -223,6 +229,7 @@ func _build_player() -> void:
     camera.position.y = 1.55
     camera.current = true
     player.add_child(camera)
+    _build_phone()
 
 func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condition: int) -> void:
     var car := CharacterBody3D.new()
@@ -744,6 +751,9 @@ func _physics_process(delta: float) -> void:
         if is_instance_valid(radar_control):
             radar_control.queue_redraw()
         return
+    if phone_open:
+        player.velocity = Vector3.ZERO
+        return
     var forward := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
     var strafe := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
     var local_input := (Vector2(strafe, -forward) + touch_move).limit_length(1.0)
@@ -777,6 +787,8 @@ func _ensure_drive_input_actions() -> void:
         InputMap.action_add_event(action, event)
 
 func _toggle_vehicle() -> void:
+    if phone_open:
+        _toggle_phone()
     if is_driving:
         _exit_vehicle()
         return
@@ -805,6 +817,8 @@ func _toggle_vehicle() -> void:
 
 
 func _toggle_drive_camera() -> void:
+    if phone_open:
+        _toggle_phone()
     if not is_driving:
         _say("Сначала сядь в автомобиль.")
         return
@@ -901,7 +915,7 @@ func _animate_vehicle_wheels(delta: float, speed: float, steer: float, steering_
 
 
 func _find_nearest_car() -> void:
-    if is_driving:
+    if is_driving or phone_open:
         return
     var nearest: Node3D
     var distance := 999.0
@@ -919,8 +933,142 @@ func _find_nearest_car() -> void:
     else:
         info_label.text = "Подойди к автомобилю, чтобы взаимодействовать"
 
+func _build_phone() -> void:
+    # First-person phone prop and a matching animated hand, parented to the
+    # camera so they remain in view both on foot and inside a vehicle.
+    phone_hand = Node3D.new()
+    phone_hand.name = "Phone_Hand_Prop"
+    phone_hand.position = Vector3(0.52, -0.82, -0.95)
+    phone_hand.rotation = Vector3(deg_to_rad(-12), deg_to_rad(-8), deg_to_rad(-18))
+    camera.add_child(phone_hand)
+    var sleeve := _box(phone_hand, Vector3(0.0, -0.16, 0.18), Vector3(0.24, 0.42, 0.34), Color(0.08, 0.12, 0.17))
+    sleeve.name = "Phone_Hand_Sleeve"
+    var palm := _box(phone_hand, Vector3(0.0, 0.08, -0.02), Vector3(0.22, 0.28, 0.16), Color(0.67, 0.46, 0.34))
+    palm.name = "Phone_Hand_Palm"
+    for finger_index in range(4):
+        _box(phone_hand, Vector3(-0.075 + finger_index * 0.05, 0.20, -0.10), Vector3(0.038, 0.15, 0.07), Color(0.72, 0.51, 0.39))
+    _box(phone_hand, Vector3(0.13, 0.09, -0.035), Vector3(0.07, 0.17, 0.07), Color(0.72, 0.51, 0.39))
+    var phone_body := _box(phone_hand, Vector3(0.0, 0.28, -0.16), Vector3(0.34, 0.58, 0.045), Color(0.018, 0.021, 0.026))
+    phone_body.name = "Smartphone_Body"
+    _box(phone_hand, Vector3(0.0, 0.28, -0.133), Vector3(0.30, 0.53, 0.012), Color(0.035, 0.10, 0.14))
+    _box(phone_hand, Vector3(0.0, 0.535, -0.124), Vector3(0.07, 0.012, 0.006), Color(0.45, 0.48, 0.50))
+    phone_hand.visible = false
+
+    # Phone screen UI: portrait layout sized for Android landscape gameplay.
+    phone_panel = PanelContainer.new()
+    phone_panel.name = "Smartphone_UI"
+    phone_panel.set_anchors_preset(Control.PRESET_CENTER)
+    phone_panel.position = Vector2(260, 620)
+    phone_panel.custom_minimum_size = Vector2(310, 510)
+    phone_panel.size = Vector2(310, 510)
+    phone_panel.rotation = deg_to_rad(7)
+    phone_panel.pivot_offset = Vector2(155, 255)
+    phone_panel.visible = false
+    phone_panel.add_theme_stylebox_override("panel", _hud_style(Color(0.012, 0.018, 0.025, 0.98), Color(0.93, 0.69, 0.12), 28))
+    get_node("HUD") if has_node("HUD") else null
+    var layer := get_node_or_null("HUD_Layer") as CanvasLayer
+    if layer == null:
+        layer = CanvasLayer.new()
+        layer.name = "HUD_Layer"
+        layer.layer = 20
+        add_child(layer)
+    layer.add_child(phone_panel)
+    var phone_column := VBoxContainer.new()
+    phone_column.add_theme_constant_override("separation", 9)
+    phone_panel.add_child(phone_column)
+    var header := HBoxContainer.new()
+    phone_column.add_child(header)
+    var brand := Label.new()
+    brand.text = "◆ STREET OS"
+    brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    brand.add_theme_color_override("font_color", Color(1.0, 0.78, 0.18))
+    brand.add_theme_font_size_override("font_size", 21)
+    header.add_child(brand)
+    var close := Button.new()
+    close.text = "×"
+    close.custom_minimum_size = Vector2(42, 40)
+    close.pressed.connect(_toggle_phone)
+    header.add_child(close)
+    var clock := Label.new()
+    clock.text = "CONNECTED  •  5G"
+    clock.add_theme_color_override("font_color", Color(0.42, 0.83, 0.72))
+    clock.add_theme_font_size_override("font_size", 11)
+    phone_column.add_child(clock)
+    phone_screen_label = Label.new()
+    phone_screen_label.custom_minimum_size = Vector2(270, 210)
+    phone_screen_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    phone_screen_label.add_theme_color_override("font_color", Color(0.91, 0.94, 0.96))
+    phone_screen_label.add_theme_font_size_override("font_size", 16)
+    phone_column.add_child(phone_screen_label)
+    var divider := HSeparator.new()
+    phone_column.add_child(divider)
+    _add_button(phone_column, "АВТОРЫНОК", _phone_market)
+    _add_button(phone_column, "БАНК / СЧЁТ", _phone_bank)
+    _add_button(phone_column, "СЕРВИС / ЗАПЧАСТИ", _phone_service)
+    _add_button(phone_column, "ЗАДАНИЯ / СТАТУС", _phone_profile)
+    _add_button(phone_column, "УБРАТЬ ТЕЛЕФОН", _toggle_phone)
+    _phone_profile()
+
+
+func _toggle_phone() -> void:
+    if not is_instance_valid(phone_panel):
+        return
+    phone_open = not phone_open
+    if is_instance_valid(phone_tween) and phone_tween.is_running():
+        phone_tween.kill()
+    phone_tween = create_tween()
+    phone_tween.set_trans(Tween.TRANS_BACK)
+    phone_tween.set_ease(Tween.EASE_OUT if phone_open else Tween.EASE_IN)
+    if phone_open:
+        phone_panel.visible = true
+        phone_panel.position = Vector2(260, 620)
+        phone_panel.rotation = deg_to_rad(7)
+        phone_hand.visible = true
+        phone_hand.position = Vector3(0.52, -1.05, -0.95)
+        phone_tween.tween_property(phone_panel, "position", Vector2(260, -255), 0.48)
+        phone_tween.parallel().tween_property(phone_panel, "rotation", 0.0, 0.48)
+        phone_tween.parallel().tween_property(phone_hand, "position", Vector3(0.48, -0.55, -0.78), 0.42)
+        phone_tween.parallel().tween_property(camera, "rotation:x", minf(pitch + deg_to_rad(8), 0.35), 0.42)
+        _phone_profile()
+        _say("Ты достал смартфон. Нажми × или «УБРАТЬ ТЕЛЕФОН», чтобы продолжить.")
+    else:
+        phone_tween.tween_property(phone_panel, "position", Vector2(260, 620), 0.34)
+        phone_tween.parallel().tween_property(phone_panel, "rotation", deg_to_rad(7), 0.34)
+        phone_tween.parallel().tween_property(phone_hand, "position", Vector3(0.52, -1.05, -0.95), 0.34)
+        phone_tween.parallel().tween_property(camera, "rotation:x", pitch, 0.34)
+        phone_tween.tween_callback(func():
+            phone_panel.visible = false
+            phone_hand.visible = false
+        )
+        _say("Ты убрал смартфон.")
+
+
+func _phone_market() -> void:
+    if not is_instance_valid(phone_screen_label):
+        return
+    if is_instance_valid(selected_car):
+        phone_screen_label.text = "АВТОРЫНОК\n\n%s\nЦена: $%d\nГод: %d • Пробег: %d км\nСостояние: %d/100\n\nДвигатель %d%%  •  Кузов %d%%\nПодвеска %d%%  •  Салон %d%%" % [selected_car.get_meta("car_name"), int(selected_car.get_meta("price")), int(selected_car.get_meta("year")), int(selected_car.get_meta("mileage")), int(selected_car.get_meta("condition")), int(selected_car.get_meta("engine")), int(selected_car.get_meta("body")), int(selected_car.get_meta("suspension")), int(selected_car.get_meta("interior"))]
+    else:
+        phone_screen_label.text = "АВТОРЫНОК\n\nРядом пока нет выбранного автомобиля. Подойди к одной из машин, чтобы увидеть объявление и состояние."
+    
+
+func _phone_bank() -> void:
+    phone_screen_label.text = "ФИНАНСЫ\n\nНаличные: $%d\nБанковский счёт: $%d\nКредитный долг: $%d\n\nТелефон показывает баланс. Для операций подойди к отделению банка и открой банковский терминал." % [cash, bank_balance, loan_debt]
+
+
+func _phone_service() -> void:
+    phone_screen_label.text = "СЕРВИСНЫЙ СКЛАД\n\nДвигатель: %d шт.\nКузов: %d шт.\nПодвеска: %d шт.\nСалон: %d шт.\n\nПокупай и устанавливай запчасти в сервисном центре." % [int(parts_inventory.get("engine", 0)), int(parts_inventory.get("body", 0)), int(parts_inventory.get("suspension", 0)), int(parts_inventory.get("interior", 0))]
+
+
+func _phone_profile() -> void:
+    if not is_instance_valid(phone_screen_label):
+        return
+    phone_screen_label.text = "ПРОФИЛЬ И КАРЬЕРА\n\nSTREET STRIKE DEALER\nНаличные: $%d\nПродажи и сделки: %d авто на рынке\nЗапчасти на складе: %d\n\nЦель: покупай недооценённые машины, устраняй неисправности и получай прибыль." % [cash, cars.size(), int(parts_inventory.get("engine", 0)) + int(parts_inventory.get("body", 0)) + int(parts_inventory.get("suspension", 0)) + int(parts_inventory.get("interior", 0))]
+
+
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
+    layer.name = "HUD_Layer"
     layer.layer = 10
     add_child(layer)
     var root := Control.new()
@@ -1012,6 +1160,11 @@ func _build_hud() -> void:
     top_menu.position = Vector2(-390, 18)
     top_menu.add_theme_constant_override("separation", 8)
     root.add_child(top_menu)
+    phone_button = Button.new()
+    phone_button.text = "ТЕЛЕФОН"
+    phone_button.custom_minimum_size = Vector2(112, 46)
+    phone_button.pressed.connect(_toggle_phone)
+    top_menu.add_child(phone_button)
     _add_button(top_menu, "ПРОМО", func(): _say("Промокоды появятся в следующем обновлении."))
     _add_button(top_menu, "НАГРАДЫ", func(): _say("Система достижений появится в следующем обновлении."))
     _add_button(top_menu, "МЕНЮ", func(): _say("STREET STRIKE • настройки и пауза."))
@@ -1335,6 +1488,9 @@ func _update_hud() -> void:
         bank_label.text = "Счёт: $%d\\nНаличные: $%d\\nКредит к погашению: $%d" % [bank_balance, cash, loan_debt]
     
 func _input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
+        _toggle_phone()
+        return
     var viewport_size := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
         if event.pressed:
