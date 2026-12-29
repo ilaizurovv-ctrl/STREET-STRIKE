@@ -55,6 +55,14 @@ jobs:
             exit 0
           fi
           git commit -m "assets: import realistic CC0 vehicle fleet"
-          git fetch origin car-flip-3d-android
-          git rebase origin/car-flip-3d-android
-          git push origin HEAD:car-flip-3d-android
+          for attempt in 1 2 3 4 5; do
+            git fetch origin car-flip-3d-android
+            git rebase origin/car-flip-3d-android
+            if git push origin HEAD:car-flip-3d-android; then
+              exit 0
+            fi
+            echo "Branch changed during push; retrying (${attempt}/5)."
+            sleep 2
+          done
+          echo "Could not push imported models after five attempts."
+          exit 1
