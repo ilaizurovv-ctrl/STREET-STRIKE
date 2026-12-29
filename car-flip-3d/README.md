@@ -23,6 +23,13 @@ A mobile-first 3D used-car flipping game prototype built with Godot 4.
 2. Import `project.godot` from this folder.
 3. Press F6/F5 to run the main scene.
 
+## Imported vehicle assets
+
+- The first market listing now checks for `assets/vehicles/spectral_gt_rs_game_ready.glb` and replaces the procedural body/cabin/mannequin with the imported CC0 Spectral GT RS model when the file is present. The collision body and listing label remain part of the gameplay node.
+- The model source documents a detailed cockpit, materials, mechanical underbody, and four animation clips. Its source forward axis is +X; the loader rotates it to the project's -Z forward axis.
+- GitHub Actions workflow `.github/workflows/import-vehicle-assets.yml` downloads the GLB from the source repository and commits it to this branch. Other listings retain their procedural fallback until additional vehicle models are imported.
+- The asset is CC0 1.0 according to its source repository. Source: https://github.com/JaronKBragg7337/spectral-gt-rs
+
 ## Android export
 Install the matching Godot export templates and configure Android SDK/JDK in Editor Settings. Add an Android export preset in Godot before exporting an APK. This source snapshot is a prototype; an Android APK has not yet been built and tested.
 
