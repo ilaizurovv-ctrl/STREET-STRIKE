@@ -20,6 +20,7 @@ var bank_label: Label
 var selected_car: Node3D
 var selected_seller: Node3D
 var seller_npcs: Array[Node3D] = []
+var seller_animation_time := 0.0
 var driving_car: CharacterBody3D
 var is_driving := false
 var gear_number := 1
@@ -780,6 +781,7 @@ func _place_segment(limb: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
+    _animate_sellers(delta)
     if is_driving:
         if phone_open and is_instance_valid(driving_car):
             driving_car.velocity = Vector3.ZERO
@@ -1017,6 +1019,7 @@ func _spawn_seller_npc(car: Node3D) -> void:
     npc.set_meta("seller_name", str(car.get_meta("seller")))
     npc.set_meta("seller_car", car)
     npc.set_meta("talk_count", 0)
+    npc.set_meta("mood", 0)
     add_child(npc)
     var suit_colors := [Color(0.12, 0.19, 0.27), Color(0.25, 0.22, 0.18), Color(0.12, 0.25, 0.21), Color(0.28, 0.15, 0.12)]
     var suit: Color = suit_colors[seller_npcs.size() % suit_colors.size()]
@@ -1032,10 +1035,13 @@ func _spawn_seller_npc(car: Node3D) -> void:
     skin.albedo_color = Color(0.72, 0.52, 0.39)
     head.material_override = skin
     npc.add_child(head)
+    npc.set_meta("head_node", head)
     var left_arm := _box(npc, Vector3(-0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit)
     left_arm.rotation.z = deg_to_rad(-9)
     var right_arm := _box(npc, Vector3(0.37, 1.05, 0), Vector3(0.16, 0.62, 0.18), suit)
     right_arm.rotation.z = deg_to_rad(9)
+    npc.set_meta("left_arm", left_arm)
+    npc.set_meta("right_arm", right_arm)
     _box(npc, Vector3(-0.15, 0.42, 0), Vector3(0.20, 0.72, 0.22), Color(0.10, 0.12, 0.16))
     _box(npc, Vector3(0.15, 0.42, 0), Vector3(0.20, 0.72, 0.22), Color(0.10, 0.12, 0.16))
     _box(npc, Vector3(-0.15, 0.06, -0.045), Vector3(0.25, 0.12, 0.38), Color(0.045, 0.05, 0.06))
@@ -1047,6 +1053,30 @@ func _spawn_seller_npc(car: Node3D) -> void:
     name_tag.modulate = Color(1.0, 0.86, 0.48)
     npc.add_child(name_tag)
     seller_npcs.append(npc)
+
+
+func _animate_sellers(delta: float) -> void:
+    seller_animation_time += delta
+    for seller in seller_npcs:
+        if not is_instance_valid(seller):
+            continue
+        var phase := seller_animation_time * 1.7 + float(seller.get_instance_id() % 17)
+        var head := seller.get_meta("head_node") as Node3D
+        var left_arm := seller.get_meta("left_arm") as Node3D
+        var right_arm := seller.get_meta("right_arm") as Node3D
+        if is_instance_valid(head):
+            head.rotation.y = sin(phase * 0.42) * 0.12
+            head.rotation.x = sin(phase * 0.7) * 0.035
+        if is_instance_valid(left_arm) and is_instance_valid(right_arm):
+            var gesture := deg_to_rad(7.0) * sin(phase)
+            if int(seller.get_meta("mood", 0)) == 1:
+                gesture += deg_to_rad(18.0)
+            left_arm.rotation.z = deg_to_rad(-9.0) - gesture
+            right_arm.rotation.z = deg_to_rad(9.0) + gesture
+        if is_instance_valid(player) and not is_driving:
+            var to_player := player.global_position - seller.global_position
+            if to_player.length() < 7.0:
+                seller.rotation.y = lerp_angle(seller.rotation.y, atan2(to_player.x, to_player.z), delta * 2.2)
 
 
 func _talk_to_seller() -> void:
@@ -1063,6 +1093,7 @@ func _talk_to_seller() -> void:
     var count := int(selected_seller.get_meta("talk_count", 0)) + 1
     selected_seller.set_meta("talk_count", count)
     var seller_name := str(selected_seller.get_meta("seller_name"))
+    selected_seller.set_meta("mood", 1)
     var car_name := str(car.get_meta("car_name"))
     var price := int(car.get_meta("price"))
     var condition := int(car.get_meta("condition"))
@@ -1533,7 +1564,13 @@ func _negotiate() -> void:
     discount += 1
     selected_car.set_meta("discount", discount)
     var reduction := int(selected_car.get_meta("price") * 0.06 * discount)
-    _say("Торговля удалась! Скидка теперь $%d. Продавец: «Забирай, ниже уже не отдам»." % reduction)
+    var seller_name := str(selected_car.get_meta("seller"))
+    for seller in seller_npcs:
+        if is_instance_valid(seller) and seller.get_meta("seller_car") == selected_car:
+            seller.set_meta("mood", 1 if discount < 3 else 2)
+            break
+    var replies := ["«Ладно, сделаем скидку. Но машину я знаю — вариант достойный».", "«Вижу, настроены серьёзно. Ещё уступлю, но это уже почти предел».", "«Последнее предложение. Ниже этой цены не отдам»." ]
+    _say("%s: %s Скидка: $%d (этап %d/3)." % [seller_name, replies[discount - 1], reduction, discount])
 
 func _buy_car() -> void:
     if not selected_car:
