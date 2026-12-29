@@ -223,6 +223,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
             rubber.albedo_color = Color(0.025, 0.025, 0.028)
             wheel.material_override = rubber
             car.add_child(wheel)
+            wheel.set_meta("base_rotation", wheel.rotation)
             wheel_nodes.append(wheel)
     car.set_meta("wheel_nodes", wheel_nodes)
     car.set_meta("wheel_spin", 0.0)
@@ -270,8 +271,29 @@ func _attach_imported_vehicle_model(car: CharacterBody3D) -> void:
             car.remove_child(child)
             child.queue_free()
     car.add_child(imported)
+    var imported_wheels: Array[Node3D] = []
+    var imported_steering_wheel: Node3D
+    _collect_imported_vehicle_parts(imported, imported_wheels)
+    for node in imported_wheels:
+        if node.name.to_lower().contains("steering"):
+            imported_steering_wheel = node
+    car.set_meta("wheel_nodes", imported_wheels)
+    car.set_meta("steering_wheel_node", imported_steering_wheel)
     car.set_meta("imported_vehicle_model", true)
     car.set_meta("vehicle_model_path", model_path)
+
+
+func _collect_imported_vehicle_parts(node: Node, wheels: Array[Node3D]) -> void:
+    for child in node.get_children():
+        var lower_name := child.name.to_lower()
+        if child is Node3D and (lower_name.contains("wheel") or lower_name.contains("tire")):
+            var part := child as Node3D
+            part.set_meta("base_rotation", part.rotation)
+            if lower_name.contains("steering"):
+                wheels.append(part)
+            else:
+                wheels.append(part)
+        _collect_imported_vehicle_parts(child, wheels)
 
 
 func _build_car_cockpit(car: Node3D) -> void:
@@ -548,12 +570,15 @@ func _animate_vehicle_wheels(delta: float, speed: float, steer: float, steering_
         var wheel := wheels[i] as Node3D
         if not is_instance_valid(wheel):
             continue
-        var is_front := wheel.name.to_lower().contains("front") or (i < 2 and wheels.size() == 4)
-        var base_z := PI * 0.5
-        wheel.rotation = Vector3(spin, steering if is_front else 0.0, base_z)
+        if wheel.name.to_lower().contains("steering"):
+            continue
+        var is_front := wheel.name.to_lower().contains("front") or wheel.name.to_lower().contains("fl") or wheel.name.to_lower().contains("fr") or (i < 2 and wheels.size() == 4)
+        var base_rotation: Vector3 = wheel.get_meta("base_rotation", wheel.rotation)
+        wheel.rotation = base_rotation + Vector3(spin, steering if is_front else 0.0, 0.0)
     var steering_wheel := driving_car.get_meta("steering_wheel_node") as Node3D
     if is_instance_valid(steering_wheel):
-        steering_wheel.rotation.z = PI * 0.5 - steer * 0.62 * steering_factor
+        var steering_base: Vector3 = steering_wheel.get_meta("base_rotation", steering_wheel.rotation)
+        steering_wheel.rotation = steering_base + Vector3(0.0, 0.0, -steer * 0.62 * steering_factor)
 
 
 func _find_nearest_car() -> void:
