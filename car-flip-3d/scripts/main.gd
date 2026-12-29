@@ -43,6 +43,10 @@ var phone_hand: Node3D
 var phone_open := false
 var phone_tween: Tween
 var phone_button: Button
+var fuel_value_label: Label
+const FUEL_TANK_LITERS := 60.0
+const FUEL_PRICE_PER_LITER := 2.5
+var fuel_station_position := Vector3(-20, 0, 10)
 
 func _ready() -> void:
     _ensure_drive_input_actions()
@@ -82,7 +86,8 @@ func _save_game() -> void:
             "suspension": int(car.get_meta("suspension", 100)),
             "interior": int(car.get_meta("interior", 100)),
             "condition": int(car.get_meta("condition", 100)),
-            "discount": int(car.get_meta("discount", 0))
+            "discount": int(car.get_meta("discount", 0)),
+            "fuel": float(car.get_meta("fuel", FUEL_TANK_LITERS))
         }
         config.set_value("cars", str(car.get_meta("car_name")), state)
     var error := config.save("user://street_strike_save.cfg")
@@ -108,7 +113,7 @@ func _load_game() -> void:
         var state: Variant = config.get_value("cars", car_name, {})
         if not state is Dictionary:
             continue
-        for key in ["owned", "buy_price", "engine", "body", "suspension", "interior", "condition", "discount"]:
+        for key in ["owned", "buy_price", "engine", "body", "suspension", "interior", "condition", "discount", "fuel"]:
             if state.has(key):
                 car.set_meta(key, state[key])
 
@@ -173,6 +178,29 @@ func _build_world() -> void:
                 _box(self, Vector3(x + dx, 1.3, -18 + dz), Vector3(0.12, 2.6, 0.12), Color(0.72, 0.72, 0.68))
     _build_bank()
     _build_service_garage()
+    _build_fuel_station()
+
+
+func _build_fuel_station() -> void:
+    var station := Node3D.new()
+    station.name = "Fuel_Station"
+    station.position = fuel_station_position
+    add_child(station)
+    _box(station, Vector3(0, 0.16, 0), Vector3(9.0, 0.32, 7.0), Color(0.10, 0.11, 0.12))
+    _box(station, Vector3(0, 3.2, -2.6), Vector3(9.0, 0.22, 0.22), Color(0.92, 0.12, 0.06))
+    _box(station, Vector3(0, 3.75, -2.6), Vector3(0.18, 1.0, 0.18), Color(0.92, 0.12, 0.06))
+    var sign := Label3D.new()
+    sign.text = "STREET FUEL  •  АЗС"
+    sign.font_size = 58
+    sign.position = Vector3(0, 4.25, -2.72)
+    sign.modulate = Color(1.0, 0.9, 0.72)
+    station.add_child(sign)
+    for x in [-2.4, 2.4]:
+        _box(station, Vector3(x, 0.9, 0), Vector3(0.72, 1.5, 0.72), Color(0.88, 0.88, 0.84))
+        _box(station, Vector3(x, 1.68, 0), Vector3(0.62, 0.12, 0.62), Color(0.85, 0.08, 0.04))
+        _box(station, Vector3(x, 1.05, -0.38), Vector3(0.34, 0.42, 0.035), Color(0.025, 0.035, 0.04))
+        var hose := _box(station, Vector3(x + 0.42, 1.0, 0.05), Vector3(0.07, 0.72, 0.07), Color(0.025, 0.025, 0.025))
+        hose.rotation.z = deg_to_rad(-18.0)
 
 func _build_bank() -> void:
     # Fictional in-game bank branch using the requested name; no real-world affiliation implied.
@@ -249,6 +277,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     car.set_meta("suspension", clampi(condition + int(price % 19) - 9, 15, 100))
     car.set_meta("interior", clampi(condition + int(price % 13) - 6, 20, 100))
     car.set_meta("diagnosed", false)
+    car.set_meta("fuel", 18.0 + float(price % 43))
     add_child(car)
     # Vehicle collision is attached to the CharacterBody3D so it can also be driven.
     var parked_collision := CollisionShape3D.new()
@@ -872,8 +901,11 @@ func _update_vehicle_drive(delta: float) -> void:
     var steer := Input.get_action_strength("drive_right") - Input.get_action_strength("drive_left")
     var forward := -driving_car.global_transform.basis.z
     var current_speed := driving_car.velocity.dot(forward)
-    if throttle > 0.0:
+    var fuel_before := float(driving_car.get_meta("fuel", FUEL_TANK_LITERS))
+    if throttle > 0.0 and fuel_before > 0.0:
         current_speed = move_toward(current_speed, DRIVE_MAX_SPEED, DRIVE_ACCELERATION * throttle * delta)
+    elif throttle > 0.0 and fuel_before <= 0.0:
+        current_speed = move_toward(current_speed, 0.0, DRIVE_BRAKE * delta)
     elif brake > 0.0:
         if current_speed > 1.0:
             current_speed = move_toward(current_speed, 0.0, DRIVE_BRAKE * brake * delta)
@@ -890,10 +922,44 @@ func _update_vehicle_drive(delta: float) -> void:
     driving_car.velocity.z = forward.z * current_speed
     driving_car.velocity.y -= 22.0 * delta
     driving_car.move_and_slide()
+    var driven_distance := absf(current_speed) * delta
+    if driven_distance > 0.0 and fuel_before > 0.0:
+        var fuel_used := minf(fuel_before, driven_distance * 0.0008)
+        driving_car.set_meta("fuel", maxf(0.0, fuel_before - fuel_used))
+        if float(driving_car.get_meta("fuel")) <= 0.01:
+            _say("Топливо закончилось! Доберись до АЗС накатом или выйди из машины.")
+    if is_instance_valid(fuel_value_label):
+        fuel_value_label.text = "⛽ %.1f л" % float(driving_car.get_meta("fuel", FUEL_TANK_LITERS))
     if test_drive_active:
         test_drive_seconds += delta
         test_drive_distance += absf(current_speed) * delta
         test_drive_best_speed = maxf(test_drive_best_speed, absf(current_speed) * 3.6)
+
+func _refuel_vehicle() -> void:
+    if not is_driving or not is_instance_valid(driving_car):
+        _say("Для заправки нужно находиться за рулём автомобиля.")
+        return
+    if driving_car.global_position.distance_to(fuel_station_position) > 7.0:
+        _say("Подъедь к колонке STREET FUEL на АЗС, чтобы заправиться.")
+        return
+    if driving_car.velocity.length() > 0.8:
+        _say("Остановись у колонки перед заправкой.")
+        return
+    var current_fuel := float(driving_car.get_meta("fuel", FUEL_TANK_LITERS))
+    var liters := FUEL_TANK_LITERS - current_fuel
+    if liters <= 0.05:
+        _say("Бак уже полный.")
+        return
+    var cost := ceili(liters * FUEL_PRICE_PER_LITER)
+    if cash < cost:
+        _say("Для полного бака нужно $%d. Не хватает $%d." % [cost, cost - cash])
+        return
+    cash -= cost
+    driving_car.set_meta("fuel", FUEL_TANK_LITERS)
+    _save_game()
+    _update_hud()
+    fuel_value_label.text = "⛽ %.1f л" % FUEL_TANK_LITERS
+    _say("Заправлено %.1f л. Списано $%d." % [liters, cost])
 
 func _animate_vehicle_wheels(delta: float, speed: float, steer: float, steering_factor: float) -> void:
     if not is_instance_valid(driving_car):
@@ -1204,6 +1270,7 @@ func _build_hud() -> void:
     _add_button(actions, "УСТАНОВИТЬ ХОДОВУЮ", func(): _install_service_part("suspension"))
     _add_button(actions, "УСТАНОВИТЬ САЛОН", func(): _install_service_part("interior"))
     _add_button(actions, "СОХРАНИТЬ", _manual_save_game)
+    _add_button(actions, "ЗАПРАВИТЬСЯ", _refuel_vehicle)
     _add_button(actions, "БАНК", _toggle_bank)
     var drive_controls := HBoxContainer.new()
     drive_controls.add_theme_constant_override("separation", 5)
@@ -1266,10 +1333,10 @@ func _build_hud() -> void:
     speed_row.alignment = BoxContainer.ALIGNMENT_CENTER
     speed_row.add_theme_constant_override("separation", 18)
     speed_panel.add_child(speed_row)
-    var fuel_label := Label.new()
-    fuel_label.text = "⛽  78%"
-    fuel_label.add_theme_font_size_override("font_size", 15)
-    speed_row.add_child(fuel_label)
+    fuel_value_label = Label.new()
+    fuel_value_label.text = "⛽  --"
+    fuel_value_label.add_theme_font_size_override("font_size", 15)
+    speed_row.add_child(fuel_value_label)
     speed_value_label = Label.new()
     speed_value_label.text = "0"
     speed_value_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
@@ -1486,6 +1553,8 @@ func _update_hud() -> void:
     money_label.text = "НАЛИЧНЫЕ: $%d  |  БАНК: $%d  |  ДОЛГ: $%d" % [cash, bank_balance, loan_debt]
     if is_instance_valid(bank_label):
         bank_label.text = "Счёт: $%d\\nНаличные: $%d\\nКредит к погашению: $%d" % [bank_balance, cash, loan_debt]
+    if is_instance_valid(fuel_value_label):
+        fuel_value_label.text = "⛽ %.1f л" % (float(driving_car.get_meta("fuel", FUEL_TANK_LITERS)) if is_driving and is_instance_valid(driving_car) else 0.0)
     
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
