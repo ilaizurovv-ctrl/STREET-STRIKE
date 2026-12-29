@@ -15,6 +15,8 @@ var bank_label: Label
 var selected_car: Node3D
 var driving_car: CharacterBody3D
 var is_driving := false
+var gear_number := 1
+var gear_shift_timer := 0.0
 var cars: Array[Node3D] = []
 var pitch := 0.0
 var look_touch_id := -1
@@ -218,6 +220,7 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
             car.add_child(wheel)
     _box(car, Vector3(0, 0.8, -2.02), Vector3(1.65, 0.22, 0.06), Color(0.85, 0.82, 0.72))
     _box(car, Vector3(0, 0.8, 2.02), Vector3(1.65, 0.22, 0.06), Color(0.72, 0.04, 0.03))
+    _build_car_cockpit(car)
     var listing := Label3D.new()
     listing.text = "%s\\n%d г. • %d тыс. км\\nПродавец: %s\\n$%d" % [car_name, int(car.get_meta("year")), int(car.get_meta("mileage")) / 1000, car.get_meta("seller"), price]
     listing.font_size = 34
@@ -226,6 +229,131 @@ func _spawn_car(car_name: String, pos: Vector3, paint: Color, price: int, condit
     listing.outline_size = 8
     car.add_child(listing)
     cars.append(car)
+
+
+func _build_car_cockpit(car: Node3D) -> void:
+    # Detailed procedural cabin: seats, dashboard, center console, wheel and pedals.
+    var cabin_dark := Color(0.055, 0.065, 0.072)
+    var leather := Color(0.12, 0.105, 0.09)
+    var trim := Color(0.30, 0.31, 0.30)
+    _box(car, Vector3(0, 0.99, -0.12), Vector3(1.62, 0.12, 1.9), cabin_dark)
+    _box(car, Vector3(0, 1.18, -0.88), Vector3(1.72, 0.34, 0.22), cabin_dark)
+    _box(car, Vector3(0, 1.25, -0.68), Vector3(1.65, 0.08, 0.42), trim)
+    _box(car, Vector3(0, 1.16, 0.32), Vector3(0.36, 0.28, 1.25), cabin_dark)
+    # Front bucket seats and headrests.
+    for x in [-0.55, 0.55]:
+        _box(car, Vector3(x, 1.12, 0.30), Vector3(0.48, 0.18, 0.62), leather)
+        _box(car, Vector3(x, 1.48, 0.55), Vector3(0.48, 0.72, 0.20), leather)
+        _box(car, Vector3(x, 1.91, 0.56), Vector3(0.34, 0.24, 0.16), leather)
+    # Dashboard instruments and center infotainment.
+    _box(car, Vector3(-0.48, 1.39, -0.82), Vector3(0.56, 0.28, 0.10), Color(0.018, 0.022, 0.025))
+    _box(car, Vector3(-0.48, 1.40, -0.755), Vector3(0.42, 0.16, 0.018), Color(0.10, 0.22, 0.18))
+    _box(car, Vector3(0.02, 1.40, -0.78), Vector3(0.34, 0.26, 0.10), Color(0.035, 0.04, 0.045))
+    _box(car, Vector3(0.02, 1.41, -0.72), Vector3(0.22, 0.12, 0.018), Color(0.10, 0.25, 0.32))
+    for i in range(3):
+        _box(car, Vector3(0.02 + i * 0.12, 1.20, -0.76), Vector3(0.055, 0.045, 0.04), Color(0.65, 0.62, 0.52))
+    # Steering column and steering wheel (left-hand-drive layout).
+    _segment(car, Vector3(-0.55, 1.42, -0.72), Vector3(-0.55, 1.48, -0.48), 0.045, trim)
+    var wheel := MeshInstance3D.new()
+    var torus := TorusMesh.new()
+    torus.inner_radius = 0.025
+    torus.outer_radius = 0.055
+    wheel.mesh = torus
+    wheel.position = Vector3(-0.55, 1.50, -0.42)
+    wheel.rotation.x = deg_to_rad(90)
+    wheel.scale = Vector3(3.0, 3.0, 1.0)
+    wheel.material_override = _material(Color(0.025, 0.028, 0.03), 0.55)
+    car.add_child(wheel)
+    _box(car, Vector3(-0.55, 1.50, -0.42), Vector3(0.13, 0.13, 0.055), Color(0.08, 0.09, 0.10))
+    # Gear lever, boot and three pedals in the footwell.
+    _box(car, Vector3(0.02, 1.08, -0.05), Vector3(0.30, 0.10, 0.48), cabin_dark)
+    _segment(car, Vector3(0.02, 1.12, -0.18), Vector3(0.02, 1.37, -0.18), 0.025, trim)
+    var knob := MeshInstance3D.new()
+    var knob_mesh := SphereMesh.new()
+    knob_mesh.radius = 0.065
+    knob_mesh.height = 0.13
+    knob.mesh = knob_mesh
+    knob.position = Vector3(0.02, 1.39, -0.18)
+    knob.material_override = _material(Color(0.08, 0.08, 0.075), 0.35)
+    car.add_child(knob)
+    for i in range(3):
+        _box(car, Vector3(-0.55 + i * 0.28, 0.99, -0.82), Vector3(0.10, 0.045, 0.12), Color(0.38, 0.39, 0.38))
+    # Driver mannequin: visible through glass, hands placed on the steering wheel.
+    var driver := Node3D.new()
+    driver.name = "Driver_Rig"
+    driver.set_meta("gear_arm", null)
+    driver.set_meta("gear_timer", 0.0)
+    driver.set_meta("gear_number", 1)
+    car.add_child(driver)
+    _box(driver, Vector3(-0.55, 1.52, 0.10), Vector3(0.43, 0.58, 0.28), Color(0.08, 0.12, 0.17))
+    _box(driver, Vector3(-0.55, 1.91, 0.02), Vector3(0.25, 0.28, 0.24), Color(0.70, 0.49, 0.36))
+    _box(driver, Vector3(-0.55, 1.75, -0.01), Vector3(0.24, 0.08, 0.24), Color(0.10, 0.10, 0.11))
+    # Left arm and right arm reach the rim at approximately 10 and 2 o'clock.
+    _segment(driver, Vector3(-0.72, 1.69, -0.02), Vector3(-0.82, 1.60, -0.25), 0.075, Color(0.08, 0.12, 0.17))
+    _segment(driver, Vector3(-0.82, 1.60, -0.25), Vector3(-0.70, 1.54, -0.42), 0.06, Color(0.70, 0.49, 0.36))
+    _segment(driver, Vector3(-0.38, 1.69, -0.02), Vector3(-0.28, 1.60, -0.25), 0.075, Color(0.08, 0.12, 0.17))
+    var gear_arm := _segment(driver, Vector3(-0.28, 1.60, -0.25), Vector3(-0.42, 1.47, -0.40), 0.06, Color(0.70, 0.49, 0.36))
+    driver.set_meta("gear_arm_node", gear_arm)
+    # Legs extend forward to the pedals; feet are separately articulated.
+    _segment(driver, Vector3(-0.67, 1.35, 0.22), Vector3(-0.65, 1.08, -0.38), 0.12, Color(0.07, 0.09, 0.12))
+    _segment(driver, Vector3(-0.65, 1.08, -0.38), Vector3(-0.62, 1.00, -0.72), 0.075, Color(0.035, 0.04, 0.045))
+    _segment(driver, Vector3(-0.42, 1.35, 0.22), Vector3(-0.39, 1.08, -0.38), 0.12, Color(0.07, 0.09, 0.12))
+    var right_foot := _segment(driver, Vector3(-0.39, 1.08, -0.38), Vector3(-0.34, 1.00, -0.72), 0.075, Color(0.035, 0.04, 0.045))
+    driver.set_meta("right_foot_node", right_foot)
+
+func _material(color: Color, roughness: float) -> StandardMaterial3D:
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.roughness = roughness
+    return mat
+
+func _segment(parent: Node, a: Vector3, b: Vector3, radius: float, color: Color) -> MeshInstance3D:
+    var limb := MeshInstance3D.new()
+    var cylinder := CylinderMesh.new()
+    cylinder.top_radius = radius
+    cylinder.bottom_radius = radius
+    cylinder.height = 1.0
+    limb.mesh = cylinder
+    limb.position = (a + b) * 0.5
+    limb.scale.y = a.distance_to(b)
+    limb.quaternion = Basis(Vector3.UP, (b - a).normalized()).get_rotation_quaternion()
+    limb.material_override = _material(color, 0.82)
+    parent.add_child(limb)
+    return limb
+
+func _animate_driver(delta: float, speed: float, steer: float, throttle: float, brake: float) -> void:
+    if not is_instance_valid(driving_car):
+        return
+    var driver := driving_car.get_node_or_null("Driver_Rig")
+    if driver == null:
+        return
+    var desired_gear := 1
+    if speed < -0.5:
+        desired_gear = -1
+    elif absf(speed) > 1.0:
+        desired_gear = clampi(1 + int(absf(speed) / 7.0), 1, 5)
+    var arm := driver.get_meta("gear_arm_node") as MeshInstance3D
+    var foot := driver.get_meta("right_foot_node") as MeshInstance3D
+    if desired_gear != int(driver.get_meta("gear_number")):
+        driver.set_meta("gear_number", desired_gear)
+        driver.set_meta("gear_timer", 0.42)
+    var shift_time := maxf(0.0, float(driver.get_meta("gear_timer")) - delta)
+    driver.set_meta("gear_timer", shift_time)
+    if is_instance_valid(arm):
+        var start := Vector3(-0.28, 1.60, -0.25)
+        var wheel_hand := Vector3(-0.42, 1.47, -0.40)
+        var gear_hand := Vector3(-0.02, 1.37, -0.18)
+        var blend := 1.0 - clampf(shift_time / 0.42, 0.0, 1.0)
+        var target := wheel_hand.lerp(gear_hand, sin(blend * PI))
+        _place_segment(arm, start, target)
+    if is_instance_valid(foot):
+        var pedal_motion := -0.08 * maxf(throttle, brake)
+        _place_segment(foot, Vector3(-0.39, 1.08, -0.38), Vector3(-0.34, 1.00 + pedal_motion, -0.72))
+
+func _place_segment(limb: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+    limb.position = (a + b) * 0.5
+    limb.scale.y = a.distance_to(b)
+    limb.quaternion = Basis(Vector3.UP, (b - a).normalized()).get_rotation_quaternion()
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
@@ -290,8 +418,10 @@ func _toggle_vehicle() -> void:
     player.set_collision_mask(0)
     camera.get_parent().remove_child(camera)
     driving_car.add_child(camera)
-    camera.position = Vector3(0, 3.1, 7.0)
-    camera.rotation = Vector3(deg_to_rad(-13), PI, 0)
+    camera.position = Vector3(0, 2.35, 6.6)
+    camera.rotation = Vector3(deg_to_rad(-12), 0, 0)
+    gear_number = 1
+    gear_shift_timer = 0.0
     _say("Ты за рулём %s. W/ГАЗ — ехать, S/ТОРМОЗ — тормоз и задний ход, A/D — поворот. Нажми СЕСТЬ / ВЫЙТИ, чтобы выйти." % driving_car.get_meta("car_name"))
 
 func _exit_vehicle() -> void:
@@ -332,6 +462,7 @@ func _update_vehicle_drive(delta: float) -> void:
     else:
         current_speed = move_toward(current_speed, 0.0, 3.0 * delta)
     var steering_factor := clampf(absf(current_speed) / 5.0, 0.0, 1.0)
+    _animate_driver(delta, current_speed, steer, throttle, brake)
     driving_car.rotate_y(-steer * DRIVE_STEER_RATE * steering_factor * delta * signf(current_speed if absf(current_speed) > 0.1 else 1.0))
     forward = -driving_car.global_transform.basis.z
     driving_car.velocity.x = forward.x * current_speed
