@@ -1,6 +1,6 @@
 {
-  "appId": "com.streetstrike.game",
-  "appName": "STREET STRIKE",
+  "appId": "com.opencity.mobile",
+  "appName": "OPEN CITY MOBILE",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
