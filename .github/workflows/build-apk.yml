@@ -66,7 +66,15 @@ jobs:
           godot --headless --editor --path "${PROJECT_DIR}" --quit
           godot --headless --path "${PROJECT_DIR}" --quit-after 3
 
+      - name: Create temporary debug signing key
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/street-strike-debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Export debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/street-strike-debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build/android
           godot --headless --verbose --path "${PROJECT_DIR}" --export-debug "Android" "$GITHUB_WORKSPACE/build/android/STREET-STRIKE-debug.apk"
