@@ -88,7 +88,9 @@ func _save_game() -> void:
             "interior": int(car.get_meta("interior", 100)),
             "condition": int(car.get_meta("condition", 100)),
             "discount": int(car.get_meta("discount", 0)),
-            "fuel": float(car.get_meta("fuel", FUEL_TANK_LITERS))
+            "fuel": float(car.get_meta("fuel", FUEL_TANK_LITERS)),
+            "mileage": int(car.get_meta("mileage", 0)),
+            "mileage_fraction": float(car.get_meta("mileage_fraction", 0.0))
         }
         config.set_value("cars", str(car.get_meta("car_name")), state)
     var error := config.save("user://street_strike_save.cfg")
@@ -114,7 +116,7 @@ func _load_game() -> void:
         var state: Variant = config.get_value("cars", car_name, {})
         if not state is Dictionary:
             continue
-        for key in ["owned", "buy_price", "engine", "body", "suspension", "interior", "condition", "discount", "fuel"]:
+        for key in ["owned", "buy_price", "engine", "body", "suspension", "interior", "condition", "discount", "fuel", "mileage", "mileage_fraction"]:
             if state.has(key):
                 car.set_meta(key, state[key])
 
@@ -946,8 +948,11 @@ func _update_vehicle_drive(delta: float) -> void:
 func car_mileage_add(car: Node3D, distance_meters: float) -> void:
     if not is_instance_valid(car) or distance_meters <= 0.0:
         return
-    var mileage := int(car.get_meta("mileage", 0)) + int(distance_meters)
+    var accumulated := float(car.get_meta("mileage_fraction", 0.0)) + distance_meters
+    var whole_meters := int(floor(accumulated))
+    var mileage := int(car.get_meta("mileage", 0)) + whole_meters
     car.set_meta("mileage", mileage)
+    car.set_meta("mileage_fraction", accumulated - float(whole_meters))
     var listing := car.get_meta("listing_label") as Label3D
     if is_instance_valid(listing):
         listing.text = "%s\\n%d г. • %d тыс. км\\nПродавец: %s\\n$%d" % [car.get_meta("car_name"), int(car.get_meta("year")), mileage / 1000, car.get_meta("seller"), int(car.get_meta("price"))]
