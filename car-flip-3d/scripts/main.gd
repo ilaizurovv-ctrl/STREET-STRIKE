@@ -1128,11 +1128,11 @@ func _sell_car() -> void:
     var buy_price: int = selected_car.get_meta("buy_price")
     var profit := payout - buy_price
     cash += payout
-    _save_game()
     _say("Продано: %s. Выручка $%d. Результат сделки: %s$%d." % [selected_car.get_meta("car_name"), payout, "+" if profit >= 0 else "", profit])
     selected_car.queue_free()
     cars.erase(selected_car)
     selected_car = null
+    _save_game()
     _update_hud()
 
 func _toggle_bank() -> void:
