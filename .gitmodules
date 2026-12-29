@@ -1,0 +1,3 @@
+[submodule "NightDrop"]
+	path = NightDrop
+	url = https://github.com/alexbieber/GTA-mini.git
